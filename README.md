@@ -116,17 +116,21 @@ A `Failure` contains a `FailureStage`, a `FailureReason` and a diagnostic. The s
 
 The `onSourceUnavailable` listener receives the same structured rejection as the attempt. Catch `SourceException` for an individual failure with a `source()`. When multiple candidates all fail, `NoAvailableSourceException.attempts()` preserves their order and each rejection. The original exceptions remain available through `getSuppressed()`. Catch `SiliconRandomException` to handle either branch.
 
+Use `hasIntegrityFailure()` and `hasRetryableFailure()` on the exception. Each flag checks the individual failure or every rejected candidate in an aggregate. Both can be true if different candidates failed for different reasons. An aggregate's own `failureReason()` remains `NO_AVAILABLE_SOURCE`. Use `attempts()` to identify the affected candidates. Adding unrelated suppressed exceptions does not change either flag.
+
 A live `probe()` returns a `HealthReport`. Backend errors populate `failure()` with stage `HEALTH_PROBE`. A hardware instruction may also temporarily supply no word. Such misses increment `failedReads()` and leave the failure empty. Check `status()` even when `failure()` is empty.
 
 Kotlin extensions provide `failureOrNull`, `failureStageOrNull`, `failureReasonOrNull` and `diagnosticOrNull` on source snapshots, attempts and health reports. Exceptions expose `failureStage`, `failureReason` and either `source` or `attempts` on the corresponding subtype.
 
-`retryable()` describes eligibility for explicit CPU rediscovery after fixing the underlying problem. It never triggers a retry. The retry policy for an individual generation request remains independent.
+On a `Failure`, `SelectionAttempt` or `SourceInfo`, `retryable()` describes eligibility for explicit CPU rediscovery after fixing the underlying problem. It never triggers a retry. The retry policy for an individual generation request remains independent.
 
 ### Migrating configuration and report construction
 
 - Create immutable policies with `SiliconRandom.builder().configuration()` or `existing.toBuilder().configuration()`. Replace explicit `SiliconRandom.Builder` types with `RandomConfig.Builder`. Snapshots exclude listeners. Use `SiliconRandom.create(policy, listener)` to attach one to a generator.
 - Replace `probeOnCreation(false)` with `startupCheck(StartupCheck.NONE)` and `true` with `StartupCheck.BASIC`. Kotlin DSL callers set `startupCheck = StartupCheck.BASIC`. Choose `EXTENDED` for the sixteen-word check.
-- Omit the output type when constructing `SourceInfo`. Pass just the ordered attempts to `SelectionReport`. Only the last candidate may succeed. The selected source and fallback flag are derived from that history.
+- Replace exception calls to `retryable()` and `integrityFailure()` with `hasRetryableFailure()` and `hasIntegrityFailure()`. Kotlin uses the corresponding properties. For health probes, use `status()`, `failedReads()` and `failureReason()`. Health reports no longer expose discovery flags.
+- Construct `SourceInfo` with only the source and optional failure. The source defines `type()`, `backend()` and `nativeWordSize()` even when unavailable. Word size is 64 bits for CPU instructions and zero for the byte-oriented OS and JDK APIs. Kotlin exposes `backend` and `nativeWordSize` on both the source and its snapshot.
+- Pass just the ordered attempts to `SelectionReport`. Only the last candidate may succeed. The selected source and fallback flag are derived from that history.
 - Omit the status when constructing `HealthReport` and supply an optional structured failure in place of the diagnostic. Remove references to `HealthStatus.UNAVAILABLE`. Generated and cumulative byte totals must match their per-source contributions.
 
 ## API packages

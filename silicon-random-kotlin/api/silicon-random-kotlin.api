@@ -5,6 +5,8 @@ public final class com/smushytaco/siliconrandom/kotlin/ExtensionsKt {
 	public static final fun getAttempts (Lcom/smushytaco/siliconrandom/exception/NoAvailableSourceException;)Ljava/util/List;
 	public static final fun getAvailable (Lcom/smushytaco/siliconrandom/platform/SourceInfo;)Z
 	public static final fun getAvailable (Lcom/smushytaco/siliconrandom/report/SelectionAttempt;)Z
+	public static final fun getBackend (Lcom/smushytaco/siliconrandom/Source;)Lcom/smushytaco/siliconrandom/platform/Backend;
+	public static final fun getBackend (Lcom/smushytaco/siliconrandom/platform/SourceInfo;)Lcom/smushytaco/siliconrandom/platform/Backend;
 	public static final fun getDiagnosticOrNull (Lcom/smushytaco/siliconrandom/platform/SourceInfo;)Ljava/lang/String;
 	public static final fun getDiagnosticOrNull (Lcom/smushytaco/siliconrandom/report/HealthReport;)Ljava/lang/String;
 	public static final fun getDiagnosticOrNull (Lcom/smushytaco/siliconrandom/report/SelectionAttempt;)Ljava/lang/String;
@@ -22,20 +24,20 @@ public final class com/smushytaco/siliconrandom/kotlin/ExtensionsKt {
 	public static final fun getFailureStageOrNull (Lcom/smushytaco/siliconrandom/report/HealthReport;)Lcom/smushytaco/siliconrandom/platform/FailureStage;
 	public static final fun getFailureStageOrNull (Lcom/smushytaco/siliconrandom/report/SelectionAttempt;)Lcom/smushytaco/siliconrandom/platform/FailureStage;
 	public static final fun getHardwareBacked (Lcom/smushytaco/siliconrandom/SiliconRandom;)Z
-	public static final fun getIntegrityFailure (Lcom/smushytaco/siliconrandom/exception/SiliconRandomException;)Z
+	public static final fun getHasIntegrityFailure (Lcom/smushytaco/siliconrandom/exception/SiliconRandomException;)Z
+	public static final fun getHasRetryableFailure (Lcom/smushytaco/siliconrandom/exception/SiliconRandomException;)Z
 	public static final fun getIntegrityFailure (Lcom/smushytaco/siliconrandom/platform/Failure;)Z
 	public static final fun getIntegrityFailure (Lcom/smushytaco/siliconrandom/platform/SourceInfo;)Z
-	public static final fun getIntegrityFailure (Lcom/smushytaco/siliconrandom/report/HealthReport;)Z
 	public static final fun getIntegrityFailure (Lcom/smushytaco/siliconrandom/report/SelectionAttempt;)Z
 	public static final fun getMaxRetries (Lcom/smushytaco/siliconrandom/config/RandomConfig;)I
+	public static final fun getNativeWordSize (Lcom/smushytaco/siliconrandom/Source;)I
+	public static final fun getNativeWordSize (Lcom/smushytaco/siliconrandom/platform/SourceInfo;)I
 	public static final fun getPreferredSource (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lcom/smushytaco/siliconrandom/Source;
 	public static final fun getRecoveryPolicy (Lcom/smushytaco/siliconrandom/config/RandomConfig;)Lcom/smushytaco/siliconrandom/config/RecoveryPolicy;
 	public static final fun getRetryStrategy (Lcom/smushytaco/siliconrandom/config/RandomConfig;)Lcom/smushytaco/siliconrandom/config/RetryStrategy;
 	public static final fun getRetryTimeout (Lcom/smushytaco/siliconrandom/config/RandomConfig;)Ljava/time/Duration;
-	public static final fun getRetryable (Lcom/smushytaco/siliconrandom/exception/SiliconRandomException;)Z
 	public static final fun getRetryable (Lcom/smushytaco/siliconrandom/platform/Failure;)Z
 	public static final fun getRetryable (Lcom/smushytaco/siliconrandom/platform/SourceInfo;)Z
-	public static final fun getRetryable (Lcom/smushytaco/siliconrandom/report/HealthReport;)Z
 	public static final fun getRetryable (Lcom/smushytaco/siliconrandom/report/SelectionAttempt;)Z
 	public static final fun getSelectedSource (Lcom/smushytaco/siliconrandom/report/SelectionReport;)Lcom/smushytaco/siliconrandom/Source;
 	public static final fun getSource (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lcom/smushytaco/siliconrandom/Source;

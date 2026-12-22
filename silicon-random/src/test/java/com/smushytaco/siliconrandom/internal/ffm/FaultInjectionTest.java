@@ -28,6 +28,7 @@ import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.internal.Reader;
 import com.smushytaco.siliconrandom.listener.RandomListener;
 import com.smushytaco.siliconrandom.platform.*;
+import com.smushytaco.siliconrandom.report.HealthStatus;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -83,7 +84,7 @@ class FaultInjectionTest {
         var thrown = assertThrows(HardwareFailureException.class, () -> rng.generate(target));
         assertSame(thrown, seen.get());
         assertEquals(FailureReason.HARDWARE_FAILURE, seen.get().failureReason());
-        assertFalse(seen.get().retryable());
+        assertFalse(seen.get().hasRetryableFailure());
         assertSame(error, thrown.getCause());
         assertEquals(1, target.position());
         assertTrue(rng.sourcesUsed().isEmpty());
@@ -292,8 +293,8 @@ class FaultInjectionTest {
         assertEquals(FailureStage.HEALTH_PROBE, health.failure().orElseThrow().stage());
         assertEquals(error.failureReason(), health.failureReason().orElseThrow());
         assertEquals(error.getMessage(), health.diagnostic().orElseThrow());
-        assertFalse(health.retryable());
-        assertFalse(health.integrityFailure());
+        assertEquals(HealthStatus.FAILED, health.status());
+        assertEquals(1, health.failedReads());
         assertSame(error, assertThrows(NativeRandomException.class, rng::nextLong));
         assertEquals(FailureStage.GENERATION, error.failureStage());
         var failure = error.failure();

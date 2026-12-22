@@ -16,27 +16,32 @@
 
 package com.smushytaco.siliconrandom;
 
+import com.smushytaco.siliconrandom.platform.Backend;
 import com.smushytaco.siliconrandom.platform.SourceInfo;
 
 /** The actual mechanism used to obtain bytes. Hardware sources require CPU and OS support. */
 public enum Source {
     /** x86 conditioned entropy. */
-    RDSEED(SourceType.CONDITIONED_ENTROPY),
+    RDSEED(SourceType.CONDITIONED_ENTROPY, Backend.FFM, Long.SIZE),
     /** x86 deterministic hardware generator. */
-    RDRAND(SourceType.HARDWARE_DRBG),
+    RDRAND(SourceType.HARDWARE_DRBG, Backend.FFM, Long.SIZE),
     /** ARM hardware generator reseeded for this read. */
-    RNDRRS(SourceType.RESEEDED_HARDWARE_DRBG),
+    RNDRRS(SourceType.RESEEDED_HARDWARE_DRBG, Backend.FFM, Long.SIZE),
     /** ARM deterministic hardware generator. */
-    RNDR(SourceType.HARDWARE_DRBG),
+    RNDR(SourceType.HARDWARE_DRBG, Backend.FFM, Long.SIZE),
     /** Native system randomness API. */
-    OS(SourceType.OPERATING_SYSTEM),
+    OS(SourceType.OPERATING_SYSTEM, Backend.FFM, 0),
     /** Platform JDK DRBG. */
-    JDK(SourceType.JVM);
+    JDK(SourceType.JVM, Backend.JCA, 0);
 
     private final SourceType type;
+    private final Backend backend;
+    private final int nativeWordSize;
 
-    Source(SourceType type) {
+    Source(SourceType type, Backend backend, int nativeWordSize) {
         this.type = type;
+        this.backend = backend;
+        this.nativeWordSize = nativeWordSize;
     }
 
     /**
@@ -46,6 +51,16 @@ public enum Source {
      */
     public SourceType type() {
         return type;
+    }
+
+    /** {@return the integration layer for this source, independent of its availability} */
+    public Backend backend() {
+        return backend;
+    }
+
+    /** {@return the number of bits in a hardware word, or zero for byte-oriented APIs} */
+    public int nativeWordSize() {
+        return nativeWordSize;
     }
 
     /**
@@ -63,7 +78,7 @@ public enum Source {
      * @return whether native access is needed in the core module
      */
     public boolean requiresNativeAccess() {
-        return this != JDK;
+        return backend == Backend.FFM;
     }
 
     /**

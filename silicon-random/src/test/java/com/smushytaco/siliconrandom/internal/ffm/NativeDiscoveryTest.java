@@ -140,7 +140,9 @@ class NativeDiscoveryTest {
                 throw new AssertionError("Expected both CPU candidates to fail");
             } catch (NoAvailableSourceException total) {
                 var errors = total.getSuppressed();
-                if (total.failureReason() != FailureReason.NO_AVAILABLE_SOURCE || errors.length != 2)
+                if (total.failureReason() != FailureReason.NO_AVAILABLE_SOURCE || errors.length != 2
+                        || total.hasIntegrityFailure() != (expected == Availability.NATIVE_INTEGRITY_FAILED)
+                        || total.hasRetryableFailure() != (expected == Availability.NATIVE_IO_FAILED))
                     throw total;
                 for (int i = 0; i < errors.length; i++) {
                     if (!(errors[i] instanceof NativeLibraryLoadException failure)

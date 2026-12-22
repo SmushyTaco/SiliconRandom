@@ -304,8 +304,7 @@ public final class Discovery {
     private static Binding reject(
             Source source, FailureReason reason, String diagnostic, @Nullable Throwable cause) {
         var failure = Optional.of(new Failure(FailureStage.DISCOVERY, reason, source + ": " + diagnostic));
-        var info = new SourceInfo(source, source == Source.JDK ? Backend.JCA : Backend.FFM,
-                source.isHardware() ? 64 : 0, failure);
+        var info = new SourceInfo(source, failure);
         return new Binding(info, new Rejected(info, new SelectionAttempt(source, failure), cause));
     }
 
@@ -314,12 +313,7 @@ public final class Discovery {
     }
 
     private static Binding ready(Source s, Supplier<Reader> factory) {
-        return new Binding(
-                new SourceInfo(
-                        s,
-                        s == Source.JDK ? Backend.JCA : Backend.FFM,
-                        s.isHardware() ? 64 : 0, Optional.empty()),
-                factory);
+        return new Binding(new SourceInfo(s, Optional.empty()), factory);
     }
 
     /**

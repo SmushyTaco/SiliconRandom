@@ -17,14 +17,15 @@
 package com.smushytaco.siliconrandom;
 
 import com.smushytaco.siliconrandom.config.StartupCheck;
+import com.smushytaco.siliconrandom.exception.NativeLibraryIntegrityException;
+import com.smushytaco.siliconrandom.exception.NativeLibraryLoadException;
+import com.smushytaco.siliconrandom.exception.NoAvailableSourceException;
 import com.smushytaco.siliconrandom.exception.RetryLimitExceededException;
 import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.jca.SiliconRandomProvider;
 import com.smushytaco.siliconrandom.jca.SiliconSecureRandom;
 import com.smushytaco.siliconrandom.kotlin.ExtensionsKt;
-import com.smushytaco.siliconrandom.platform.Architecture;
-import com.smushytaco.siliconrandom.platform.FailureReason;
-import com.smushytaco.siliconrandom.platform.FailureStage;
+import com.smushytaco.siliconrandom.platform.*;
 import kotlin.Unit;
 import org.jspecify.annotations.NullMarked;
 
@@ -46,6 +47,7 @@ public final class NativeImageSmoke {
      * @throws GeneralSecurityException if the SiliconDRBG service cannot be instantiated
      */
     static void main() throws GeneralSecurityException {
+        checkSourceDiagnostics();
         var capabilities = SiliconRandom.capabilities();
         if (!capabilities.nativeLibraryLoaded())
             throw new AssertionError("CPU helper unavailable: " + capabilities.sources());
@@ -152,7 +154,29 @@ public final class NativeImageSmoke {
         } catch (RetryLimitExceededException expected) {
             if (attempts.get() != 17 || expected.failureReason() != FailureReason.RETRY_LIMIT_EXCEEDED
                     || expected.failureStage() != FailureStage.GENERATION
-                    || expected.retryable()) throw new AssertionError("Invalid retry failure", expected);
+                    || expected.hasRetryableFailure() || expected.hasIntegrityFailure()) throw new AssertionError("Invalid retry failure", expected);
+        }
+    }
+
+    /** Exercises derived source metadata and mixed aggregate failures on every native target. */
+    private static void checkSourceDiagnostics() {
+        if (Source.JDK.backend() != Backend.JCA || Source.OS.info().nativeWordSize() != 0
+                || Source.RDSEED.info().backend() != Backend.FFM || Source.RNDR.nativeWordSize() != 64)
+            throw new AssertionError("Incorrect source metadata");
+        var policy = SiliconRandom.builder().sources(Source.RDSEED, Source.RDRAND).configuration();
+        try {
+            SiliconRandom.select(policy, Engine.QUIET, source -> {
+                if (source == Source.RDSEED)
+                    throw new NativeLibraryIntegrityException(source, new Failure(
+                            FailureStage.DISCOVERY, FailureReason.NATIVE_DIGEST_MISMATCH, "digest"));
+                throw new NativeLibraryLoadException(source, new Failure(
+                        FailureStage.DISCOVERY, FailureReason.NATIVE_IO_FAILED, "I/O"));
+            });
+            throw new AssertionError("Expected an aggregate rejection");
+        } catch (NoAvailableSourceException error) {
+            if (!error.hasIntegrityFailure() || !error.hasRetryableFailure()
+                    || error.failureReason() != FailureReason.NO_AVAILABLE_SOURCE)
+                throw new AssertionError("Incorrect aggregate flags", error);
         }
     }
 }

@@ -59,6 +59,22 @@ public final class NoAvailableSourceException extends SiliconRandomException {
         rejections = List.of(failures);
     }
 
+    /** {@return whether at least one rejected candidate permits explicit CPU rediscovery} */
+    @Override
+    public boolean hasRetryableFailure() {
+        for (var rejection : rejections)
+            if (rejection.hasRetryableFailure()) return true;
+        return false;
+    }
+
+    /** {@return whether native helper verification failed for any rejected candidate} */
+    @Override
+    public boolean hasIntegrityFailure() {
+        for (var rejection : rejections)
+            if (rejection.hasIntegrityFailure()) return true;
+        return false;
+    }
+
     /** {@return an immutable snapshot of the rejected candidates in selection order} */
     public List<SelectionAttempt> attempts() {
         return attempts(rejections);

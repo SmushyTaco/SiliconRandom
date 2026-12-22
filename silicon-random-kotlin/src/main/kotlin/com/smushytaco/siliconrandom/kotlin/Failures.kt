@@ -24,13 +24,22 @@ import com.smushytaco.siliconrandom.SourceType
 import com.smushytaco.siliconrandom.exception.NoAvailableSourceException
 import com.smushytaco.siliconrandom.exception.SiliconRandomException
 import com.smushytaco.siliconrandom.exception.SourceException
-import com.smushytaco.siliconrandom.platform.Failure
-import com.smushytaco.siliconrandom.platform.FailureReason
-import com.smushytaco.siliconrandom.platform.FailureStage
-import com.smushytaco.siliconrandom.platform.SourceInfo
+import com.smushytaco.siliconrandom.platform.*
 import com.smushytaco.siliconrandom.report.HealthReport
 import com.smushytaco.siliconrandom.report.HealthStatus
 import com.smushytaco.siliconrandom.report.SelectionAttempt
+
+/** Integration layer for the source, independent of current availability. */
+public val Source.backend: Backend get() = backend()
+
+/** Hardware word size in bits, or zero for a byte-oriented source. */
+public val Source.nativeWordSize: Int get() = nativeWordSize()
+
+/** Integration layer defined by the source in this snapshot. */
+public val SourceInfo.backend: Backend get() = backend()
+
+/** Hardware word size in bits, or zero for a byte-oriented source. */
+public val SourceInfo.nativeWordSize: Int get() = nativeWordSize()
 
 /** Whether this backend is available. */
 public val SourceInfo.available: Boolean get() = available()
@@ -74,11 +83,11 @@ public val SiliconRandomException.failure: Failure get() = failure()
 /** Machine-readable reason for this exception. */
 public val SiliconRandomException.failureReason: FailureReason get() = failureReason()
 
-/** Whether the exception describes a retryable CPU discovery failure. */
-public val SiliconRandomException.retryable: Boolean get() = retryable()
+/** Whether this exception or any rejected candidate permits explicit CPU rediscovery. */
+public val SiliconRandomException.hasRetryableFailure: Boolean get() = hasRetryableFailure()
 
-/** Whether the exception describes a native verification failure. */
-public val SiliconRandomException.integrityFailure: Boolean get() = integrityFailure()
+/** Whether native helper verification failed for this source or any rejected candidate. */
+public val SiliconRandomException.hasIntegrityFailure: Boolean get() = hasIntegrityFailure()
 
 /** Operation that rejected this source, or null if available. */
 public val SourceInfo.failureStageOrNull: FailureStage? get() = failureOrNull?.stage
@@ -97,12 +106,6 @@ public val HealthReport.failureStageOrNull: FailureStage? get() = failureOrNull?
 
 /** Human-readable backend diagnostic, if any. */
 public val HealthReport.diagnosticOrNull: String? get() = failureOrNull?.diagnostic
-
-/** Whether explicit CPU rediscovery can retry this failure. */
-public val HealthReport.retryable: Boolean get() = retryable()
-
-/** Whether native helper verification failed. */
-public val HealthReport.integrityFailure: Boolean get() = integrityFailure()
 
 /** Stage captured when the exception occurred. */
 public val SiliconRandomException.failureStage: FailureStage get() = failureStage()

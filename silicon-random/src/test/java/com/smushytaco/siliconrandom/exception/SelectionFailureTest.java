@@ -73,7 +73,7 @@ class SelectionFailureTest {
             } catch (SourceUnavailableException expected) {
                 if (expected.source() != Source.JDK
                         || expected.failureReason() != FailureReason.READER_INITIALIZATION_FAILED
-                        || expected.retryable()) throw expected;
+                        || expected.hasRetryableFailure()) throw expected;
             }
         }
     }
@@ -136,7 +136,12 @@ class SelectionFailureTest {
         var attempts = first.attempts();
         assertEquals(wrong, attempts.stream().map(SelectionAttempt::source).toList());
         assertThrows(UnsupportedOperationException.class, attempts::clear);
-        first.addSuppressed(new IllegalStateException("unrelated"));
+        first.addSuppressed(new NativeLibraryLoadException(Source.RDSEED,
+                new Failure(FailureStage.DISCOVERY, FailureReason.NATIVE_IO_FAILED, "unrelated")));
+        first.addSuppressed(new NativeLibraryIntegrityException(Source.RDRAND,
+                new Failure(FailureStage.DISCOVERY, FailureReason.NATIVE_SIZE_MISMATCH, "unrelated")));
+        assertFalse(first.hasRetryableFailure());
+        assertFalse(first.hasIntegrityFailure());
         assertEquals(attempts, first.attempts());
         for (int i = 0; i < wrong.size(); i++) {
             var source = wrong.get(i);
@@ -164,5 +169,23 @@ class SelectionFailureTest {
         var builder = SiliconRandom.builder().sources(incompatible().getFirst(), Source.JDK)
                 .listener(listener);
         assertSame(stop, assertThrows(IllegalStateException.class, builder::build));
+    }
+
+    /** Flags summarize every candidate even when the caller catches the common base. */
+    @Test
+    void mixedRejectionsAreIndependentOfOrderAndAggregateReason() {
+        var integrity = new NativeLibraryIntegrityException(Source.RDSEED,
+                new Failure(FailureStage.DISCOVERY, FailureReason.NATIVE_DIGEST_MISMATCH, "digest"));
+        var retryable = new NativeLibraryLoadException(Source.RDRAND,
+                new Failure(FailureStage.DISCOVERY, FailureReason.NATIVE_IO_FAILED, "I/O"));
+        var ordinary = new SourceUnavailableException(Source.JDK, "reader");
+        for (var failures : List.of(List.of(ordinary, retryable, integrity), List.of(integrity, ordinary, retryable))) {
+            SiliconRandomException error = new NoAvailableSourceException(failures);
+            assertTrue(error.hasIntegrityFailure());
+            assertTrue(error.hasRetryableFailure());
+            assertEquals(FailureReason.NO_AVAILABLE_SOURCE, error.failureReason());
+            assertFalse(error.failure().integrityFailure());
+            assertFalse(error.failure().retryable());
+        }
     }
 }

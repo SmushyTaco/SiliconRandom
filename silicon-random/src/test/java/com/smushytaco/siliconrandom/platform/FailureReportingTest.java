@@ -24,13 +24,11 @@ import com.smushytaco.siliconrandom.internal.ffm.PortableFallbackTest;
 import com.smushytaco.siliconrandom.report.*;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.RecordComponent;
 import java.security.Security;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,7 +51,7 @@ class FailureReportingTest {
                 default -> FailureStage.DISCOVERY;
             };
             var failure = new Failure(stage, reason, "same text for every reason");
-            var info = new SourceInfo(Source.RDSEED, Backend.FFM, 64, Optional.of(failure));
+            var info = new SourceInfo(Source.RDSEED, Optional.of(failure));
             var attempt = new SelectionAttempt(Source.RDSEED, info.failure());
             var error = new SourceUnavailableException(Source.RDSEED, failure);
             assertFalse(attempt.available());
@@ -66,10 +64,10 @@ class FailureReportingTest {
             assertEquals(retryable.contains(reason), failure.retryable(), reason.name());
             assertEquals(failure.retryable(), info.retryable());
             assertEquals(info.retryable(), attempt.retryable());
-            assertEquals(info.retryable(), error.retryable());
+            assertEquals(info.retryable(), error.hasRetryableFailure());
             assertEquals(integrity.contains(reason), info.integrityFailure(), reason.name());
             assertEquals(info.integrityFailure(), attempt.integrityFailure());
-            assertEquals(info.integrityFailure(), error.integrityFailure());
+            assertEquals(info.integrityFailure(), error.hasIntegrityFailure());
             assertEquals(stage, error.failureStage());
             assertThrows(IllegalArgumentException.class,
                     () -> new Failure(FailureStage.SELECTION, reason, "wrong stage"));
@@ -109,7 +107,7 @@ class FailureReportingTest {
                 throw new AssertionError("Accepted a helper without a digest provider");
             } catch (NativeLibraryIntegrityException failure) {
                 if (failure.failureReason() != FailureReason.NATIVE_DIGEST_UNAVAILABLE
-                        || !failure.integrityFailure() || caps.nativeLibraryLoaded()
+                        || !failure.hasIntegrityFailure() || caps.nativeLibraryLoaded()
                         || caps.retryCpuDiscovery()) throw failure;
             }
         }
@@ -125,9 +123,9 @@ class FailureReportingTest {
         var history = new SelectionReport(List.of(rejection, success));
         assertEquals(Source.OS, history.selectedSource());
         assertTrue(history.usedFallback());
-        assertEquals(Source.OS.type(), new SourceInfo(Source.OS, Backend.FFM, 0, Optional.empty()).type());
+        assertEquals(Source.OS.type(), new SourceInfo(Source.OS, Optional.empty()).type());
         assertThrows(IllegalArgumentException.class, () -> new SelectionAttempt(Source.OS, runtime));
-        assertThrows(IllegalArgumentException.class, () -> new SourceInfo(Source.OS, Backend.FFM, 0, runtime));
+        assertThrows(IllegalArgumentException.class, () -> new SourceInfo(Source.OS, runtime));
         var time = Instant.EPOCH;
         assertThrows(IllegalArgumentException.class,
                 () -> new HealthReport(Source.OS, time, 0, 1, Duration.ZERO, runtime));
@@ -146,5 +144,38 @@ class FailureReportingTest {
             assertThrows(IllegalArgumentException.class,
                     () -> new RandomStatistics(true, 0, 0, 0, 0, 0, Duration.ZERO, 0, 0, invalid));
         }
+    }
+
+    /** The two record components determine all metadata, including for unavailable sources. */
+    @Test
+    void sourceMetadataIsIndependentOfAvailability() {
+        assertEquals(List.of("source", "failure"), Arrays.stream(SourceInfo.class.getRecordComponents())
+                .map(RecordComponent::getName).toList());
+        var failure = new Failure(FailureStage.READER_INITIALIZATION,
+                FailureReason.READER_INITIALIZATION_FAILED, "unavailable");
+        for (var source : Source.values()) {
+            var backend = source == Source.JDK ? Backend.JCA : Backend.FFM;
+            int bits = switch (source) {
+                case RDSEED, RDRAND, RNDRRS, RNDR -> 64;
+                case JDK, OS -> 0;
+            };
+            assertEquals(backend, source.backend());
+            assertEquals(bits, source.nativeWordSize());
+            assertEquals(backend == Backend.FFM, source.requiresNativeAccess());
+            for (var info : List.of(new SourceInfo(source, Optional.empty()),
+                    new SourceInfo(source, Optional.of(failure)), source.info())) {
+                assertEquals(backend, info.backend());
+                assertEquals(bits, info.nativeWordSize());
+                assertEquals(source.type(), info.type());
+                assertEquals(bits > 0, info.hardwareBacked());
+            }
+        }
+    }
+
+    /** Health probes cannot fail during discovery or native helper verification. */
+    @Test
+    void healthReportsOmitDiscoveryFlags() {
+        for (String flag : List.of("retryable", "integrityFailure"))
+            assertThrows(NoSuchMethodException.class, () -> HealthReport.class.getMethod(flag));
     }
 }

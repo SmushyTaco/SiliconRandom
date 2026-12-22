@@ -62,7 +62,7 @@ class ProbeRetryTest {
         assertSame(failure, error.getCause());
         assertEquals(FailureReason.PROBE_COVERAGE_INCOMPLETE, error.failureReason());
         assertEquals(error.failure(), before.get(first).failure().orElseThrow());
-        assertTrue(error.retryable());
+        assertTrue(error.hasRetryableFailure());
         assertTrue(error.getMessage().contains("Incomplete processor coverage"));
         assertEquals(1, calls.get());
 

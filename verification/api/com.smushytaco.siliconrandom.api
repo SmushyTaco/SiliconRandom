@@ -264,6 +264,12 @@ public final class com.smushytaco.siliconrandom.Source extends java.lang.Enum<co
   public com.smushytaco.siliconrandom.SourceType type();
     descriptor: ()Lcom/smushytaco/siliconrandom/SourceType;
 
+  public com.smushytaco.siliconrandom.platform.Backend backend();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/Backend;
+
+  public int nativeWordSize();
+    descriptor: ()I
+
   public boolean isHardware();
     descriptor: ()Z
 
@@ -501,6 +507,12 @@ public final class com.smushytaco.siliconrandom.exception.NoAvailableSourceExcep
   public com.smushytaco.siliconrandom.exception.NoAvailableSourceException(java.util.List<? extends com.smushytaco.siliconrandom.exception.SourceException>);
     descriptor: (Ljava/util/List;)V
 
+  public boolean hasRetryableFailure();
+    descriptor: ()Z
+
+  public boolean hasIntegrityFailure();
+    descriptor: ()Z
+
   public java.util.List<com.smushytaco.siliconrandom.report.SelectionAttempt> attempts();
     descriptor: ()Ljava/util/List;
 }
@@ -522,10 +534,10 @@ public abstract class com.smushytaco.siliconrandom.exception.SiliconRandomExcept
   public com.smushytaco.siliconrandom.platform.FailureReason failureReason();
     descriptor: ()Lcom/smushytaco/siliconrandom/platform/FailureReason;
 
-  public boolean retryable();
+  public boolean hasRetryableFailure();
     descriptor: ()Z
 
-  public boolean integrityFailure();
+  public boolean hasIntegrityFailure();
     descriptor: ()Z
 }
 public abstract class com.smushytaco.siliconrandom.exception.SourceException extends com.smushytaco.siliconrandom.exception.SiliconRandomException {
@@ -769,11 +781,17 @@ public final class com.smushytaco.siliconrandom.platform.OperatingSystem extends
     descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
 }
 public final class com.smushytaco.siliconrandom.platform.SourceInfo extends java.lang.Record {
-  public com.smushytaco.siliconrandom.platform.SourceInfo(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.platform.Backend, int, java.util.Optional<com.smushytaco.siliconrandom.platform.Failure>);
-    descriptor: (Lcom/smushytaco/siliconrandom/Source;Lcom/smushytaco/siliconrandom/platform/Backend;ILjava/util/Optional;)V
+  public com.smushytaco.siliconrandom.platform.SourceInfo(com.smushytaco.siliconrandom.Source, java.util.Optional<com.smushytaco.siliconrandom.platform.Failure>);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/util/Optional;)V
 
   public com.smushytaco.siliconrandom.SourceType type();
     descriptor: ()Lcom/smushytaco/siliconrandom/SourceType;
+
+  public com.smushytaco.siliconrandom.platform.Backend backend();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/Backend;
+
+  public int nativeWordSize();
+    descriptor: ()I
 
   public com.smushytaco.siliconrandom.platform.Availability availability();
     descriptor: ()Lcom/smushytaco/siliconrandom/platform/Availability;
@@ -810,12 +828,6 @@ public final class com.smushytaco.siliconrandom.platform.SourceInfo extends java
 
   public com.smushytaco.siliconrandom.Source source();
     descriptor: ()Lcom/smushytaco/siliconrandom/Source;
-
-  public com.smushytaco.siliconrandom.platform.Backend backend();
-    descriptor: ()Lcom/smushytaco/siliconrandom/platform/Backend;
-
-  public int nativeWordSize();
-    descriptor: ()I
 
   public java.util.Optional<com.smushytaco.siliconrandom.platform.Failure> failure();
     descriptor: ()Ljava/util/Optional;
@@ -872,12 +884,6 @@ public final class com.smushytaco.siliconrandom.report.HealthReport extends java
 
   public java.util.Optional<java.lang.String> diagnostic();
     descriptor: ()Ljava/util/Optional;
-
-  public boolean retryable();
-    descriptor: ()Z
-
-  public boolean integrityFailure();
-    descriptor: ()Z
 
   public final java.lang.String toString();
     descriptor: ()Ljava/lang/String;

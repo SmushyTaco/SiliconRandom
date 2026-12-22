@@ -18,11 +18,11 @@ package com.smushytaco.siliconrandom.kotlin
 
 import com.smushytaco.siliconrandom.SiliconRandom
 import com.smushytaco.siliconrandom.Source
+import com.smushytaco.siliconrandom.exception.NativeLibraryIntegrityException
+import com.smushytaco.siliconrandom.exception.NativeLibraryLoadException
 import com.smushytaco.siliconrandom.exception.NoAvailableSourceException
 import com.smushytaco.siliconrandom.exception.UnsupportedArchitectureException
-import com.smushytaco.siliconrandom.platform.Architecture
-import com.smushytaco.siliconrandom.platform.FailureReason
-import com.smushytaco.siliconrandom.platform.FailureStage
+import com.smushytaco.siliconrandom.platform.*
 import kotlin.test.*
 
 /** Verifies the nullable Kotlin views of the structured Java failure API. */
@@ -54,8 +54,8 @@ class FailureExtensionsTest {
         assertEquals(error.failure, rejected.failureOrNull)
         assertEquals(error.failureReason, rejected.failureReasonOrNull)
         assertFalse(error.failure.retryable || error.failure.integrityFailure)
-        assertFalse(error.retryable || info.retryable || rejected.retryable)
-        assertFalse(error.integrityFailure || info.integrityFailure || rejected.integrityFailure)
+        assertFalse(error.hasRetryableFailure || info.retryable || rejected.retryable)
+        assertFalse(error.hasIntegrityFailure || info.integrityFailure || rejected.integrityFailure)
         assertTrue(attempts.last().available)
         assertNull(attempts.last().failureOrNull)
         assertNull(Source.JDK.info().failureReasonOrNull)
@@ -78,6 +78,29 @@ class FailureExtensionsTest {
         assertNull(report.failureReasonOrNull)
         assertNull(report.failureStageOrNull)
         assertNull(report.diagnosticOrNull)
-        assertFalse(report.retryable || report.integrityFailure)
+        assertFalse(error.hasRetryableFailure || error.hasIntegrityFailure)
+    }
+
+    /** Kotlin exposes both aggregate flags independently of the aggregate's own reason. */
+    @Test
+    fun mixedRejectionsAndSourceMetadata() {
+        val integrity = NativeLibraryIntegrityException(
+            Source.RDSEED, Failure(FailureStage.DISCOVERY, FailureReason.NATIVE_SIZE_MISMATCH, "size")
+        )
+        val retryable = NativeLibraryLoadException(
+            Source.RDRAND, Failure(FailureStage.DISCOVERY, FailureReason.NATIVE_IO_FAILED, "I/O")
+        )
+        val error = NoAvailableSourceException(listOf(integrity, retryable))
+        assertTrue(error.hasIntegrityFailure && error.hasRetryableFailure)
+        assertFalse(error.failure.integrityFailure || error.failure.retryable)
+        assertEquals(Backend.JCA, Source.JDK.backend)
+        assertEquals(0, Source.OS.nativeWordSize)
+        assertEquals(Backend.FFM, Source.RDSEED.info().backend)
+        assertEquals(64, Source.RDSEED.nativeWordSize)
+        for (source in Source.entries) {
+            val info = source.info()
+            assertEquals(source.backend, info.backend)
+            assertEquals(source.nativeWordSize, info.nativeWordSize)
+        }
     }
 }

@@ -22,7 +22,6 @@ import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.exception.*;
 import com.smushytaco.siliconrandom.internal.jfr.Events;
 import com.smushytaco.siliconrandom.listener.RandomListener;
-import com.smushytaco.siliconrandom.platform.Backend;
 import com.smushytaco.siliconrandom.platform.SourceInfo;
 import com.smushytaco.siliconrandom.report.SelectionAttempt;
 import com.smushytaco.siliconrandom.report.SelectionReport;
@@ -71,11 +70,7 @@ public final class SourceSelector {
 
     /** Describes a backend that was discovered but could not start. */
     static SourceInfo rejection(Source source, SourceException error) {
-        return new SourceInfo(
-                source,
-                source == Source.JDK ? Backend.JCA : Backend.FFM,
-                source.isHardware() ? 64 : 0,
-                Optional.of(error.failure()));
+        return new SourceInfo(source, Optional.of(error.failure()));
     }
 
     /**

@@ -18,7 +18,9 @@ package consumer
 
 import com.smushytaco.siliconrandom.Source
 import com.smushytaco.siliconrandom.config.StartupCheck
+import com.smushytaco.siliconrandom.exception.NoAvailableSourceException
 import com.smushytaco.siliconrandom.kotlin.*
+import com.smushytaco.siliconrandom.platform.Backend
 import com.smushytaco.siliconrandom.platform.FailureReason
 import com.smushytaco.siliconrandom.platform.FailureStage
 
@@ -31,6 +33,15 @@ fun main() {
     val rejected = rng.selectionReport().attempts().first()
     check(rejected.failureReasonOrNull == FailureReason.NATIVE_ACCESS_DISABLED && !rejected.retryable)
     check(rejected.failureStageOrNull == FailureStage.DISCOVERY)
+    check(Source.JDK.backend == Backend.JCA && Source.RNDR.nativeWordSize == 64)
+    val info = rejected.source.info()
+    check(info.backend == Backend.FFM && info.nativeWordSize == 0)
+    try {
+        siliconRandom { sources(Source.OS, Source.RDSEED) }
+        error("Expected both native candidates to fail")
+    } catch (failure: NoAvailableSourceException) {
+        check(!failure.hasRetryableFailure && !failure.hasIntegrityFailure)
+    }
     check(rng.probe().failureOrNull == null)
     check(rng.nextInt(1..6) in 1..6)
     check(rng.generate(ByteArray(17)).bytesFrom(Source.JDK) == 17L)

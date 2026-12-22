@@ -26,31 +26,32 @@ import java.util.Optional;
  * Backend readiness independent of momentary entropy supply.
  *
  * @param source mechanism
- * @param backend integration layer
- * @param nativeWordSize bits per hardware read or zero for byte APIs
  * @param failure structured explanation when unavailable, empty on success
  */
-public record SourceInfo(
-        Source source,
-        Backend backend,
-        int nativeWordSize,
-        Optional<Failure> failure) {
+public record SourceInfo(Source source, Optional<Failure> failure) {
     /**
      * Creates a snapshot whose availability is derived from its failure.
      *
-     * @throws IllegalArgumentException for an invalid native word size or a non-selection failure
+     * @throws IllegalArgumentException if the failure cannot describe a rejected candidate
      */
     public SourceInfo {
         Objects.requireNonNull(source, "source");
-        Objects.requireNonNull(backend, "backend");
-        if (source.isHardware() ? nativeWordSize <= 0 : nativeWordSize != 0)
-            throw new IllegalArgumentException("Invalid native word size for " + source);
         Objects.requireNonNull(failure, "failure").ifPresent(Availability::forRejection);
     }
 
     /** {@return the output category of this source} */
     public SourceType type() {
         return source.type();
+    }
+
+    /** {@return the integration layer defined by the source, even when unavailable} */
+    public Backend backend() {
+        return source.backend();
+    }
+
+    /** {@return bits per hardware word, or zero for byte-oriented APIs} */
+    public int nativeWordSize() {
+        return source.nativeWordSize();
     }
 
     /** {@return the status implied by the failure, or {@link Availability#AVAILABLE} on success} */

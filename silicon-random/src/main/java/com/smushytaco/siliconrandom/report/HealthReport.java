@@ -79,14 +79,4 @@ public record HealthReport(
     public Optional<String> diagnostic() {
         return failure.map(Failure::diagnostic);
     }
-
-    /** {@return whether the failure permits explicit CPU rediscovery} */
-    public boolean retryable() {
-        return failure.isPresent() && failure.get().retryable();
-    }
-
-    /** {@return whether native helper verification failed} */
-    public boolean integrityFailure() {
-        return failure.isPresent() && failure.get().integrityFailure();
-    }
 }

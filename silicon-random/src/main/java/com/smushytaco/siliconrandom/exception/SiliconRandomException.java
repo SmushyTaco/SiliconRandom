@@ -49,13 +49,18 @@ public abstract class SiliconRandomException extends RuntimeException {
         return failure.reason();
     }
 
-    /** {@return whether this reason permits explicit CPU rediscovery} */
-    public boolean retryable() {
+    /**
+     * Checks this failure or, for an aggregate, all rejected candidates. This describes
+     * eligibility for explicit CPU rediscovery and does not trigger a retry.
+     *
+     * @return whether at least one failure permits explicit CPU rediscovery
+     */
+    public boolean hasRetryableFailure() {
         return failure.retryable();
     }
 
-    /** {@return whether native helper verification failed} */
-    public boolean integrityFailure() {
+    /** {@return whether native helper verification failed for this source or any rejected candidate} */
+    public boolean hasIntegrityFailure() {
         return failure.integrityFailure();
     }
 }
