@@ -130,11 +130,11 @@ jobs:
       - name: Run all packaged JUnit tests on the GraalVM JVM
         shell: bash
         env:
-          PLATFORM: ${{ matrix.platform }}
+          SR_TEST_PLATFORM: ${{ matrix.platform }}
         run: |
           cp='tests:consumers/tests:lib/*'
           if [[ "$RUNNER_OS" == Windows ]]; then cp='tests;consumers/tests;lib/*'; fi
-          java "-Dsiliconrandom.test.platform=$PLATFORM" -Dconsumer.modules=consumers/modules -XX:ErrorFile=hs_err_pid%p.log \
+          java "-Dsiliconrandom.test.platform=${SR_TEST_PLATFORM:?Missing GraalVM target platform}" -Dconsumer.modules=consumers/modules -XX:ErrorFile=hs_err_pid%p.log \
             --enable-native-access=ALL-UNNAMED -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
             --scan-class-path=tests --scan-class-path=consumers/tests --fail-if-no-tests --disable-ansi-colors --reports-dir=reports
       - name: Compile and run Native Image with JFR on Linux and macOS
