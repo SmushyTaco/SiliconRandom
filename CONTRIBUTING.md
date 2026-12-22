@@ -162,7 +162,32 @@ Each of the eight CI targets reports its CPU model when available, the platform 
 
 Check the job summary for rows marked **Review**. A disagreement or incomplete observation produces a warning. Each sample runs in a separate process on a scheduler-selected core. A successful sample cannot establish support on every processor, and an instruction can execute without returning entropy. These diagnostics never enable a runtime source.
 
-Run `./gradlew checkReleaseJars` to verify packaging. This check also runs during `check` and before Maven publication. It checks the native files allowed in the core and source archives and rejects CI diagnostics in binary, sources, Javadoc and Dokka JARs. The Windows ARM64 runtime probe belongs in the core JAR. The independent instruction diagnostic belongs only in the CI test bundle.
+Run `./gradlew checkReleaseJars` to verify packaging. This check also runs during `check` and before Maven publication. It checks that the core carries Native Image metadata and that each runtime initialization entry resolves to a packaged class. It checks the native files allowed in the core and source archives and rejects CI diagnostics in binary, sources, Javadoc and Dokka JARs. The Windows ARM64 runtime probe belongs in the core JAR. The independent instruction diagnostic belongs only in the CI test bundle.
+
+### GraalVM verification
+
+Run `./gradlew build preparePlatformTests publishAllPublicationsToStagingRepository` followed by `./gradlew :silicon-random-consumers:check :silicon-random-consumers:prepareGraalvmConsumers` with the project's Temurin toolchain. The [GraalVM jobs](.github/workflows/build.yml) reuse the same packaged libraries and consumer modules on Linux x64 and ARM64, macOS ARM64 and Windows x64. The JVM suite includes the JPMS, ServiceLoader and jlink tests. The Native Image executable uses only the standalone checks, library JARs, Kotlin standard library and JSpecify.
+
+To reproduce the Linux or macOS Native Image check locally, put GraalVM 25 on PATH and run these commands in Bash from the repository root.
+
+```bash
+cd build/platform-tests
+jars=(lib/silicon-random-*.jar lib/kotlin-stdlib-*.jar lib/jspecify-*.jar)
+cp=$(IFS=:; echo "graalvm:${jars[*]}")
+native-image --no-fallback -Ob --enable-native-access=ALL-UNNAMED --enable-monitoring=jfr \
+  -cp "$cp" com.smushytaco.siliconrandom.NativeImageSmoke silicon-smoke
+settings=()
+for event in Selection Generation Transition RetryStall Failure; do
+  settings+=("+com.smushytaco.siliconrandom.$event#enabled=true")
+done
+jfr configure --input none --output smoke.jfc "${settings[@]}"
+./silicon-smoke -XX:StartFlightRecording=settings=smoke.jfc,filename=smoke.jfr,dumponexit=true
+java -cp graalvm com.smushytaco.siliconrandom.NativeImageRecording smoke.jfr
+```
+
+On Windows use the PowerShell step in the workflow. GraalVM 25 supports native recording on the Unix targets in this matrix. Windows runs the executable without JFR and retains the JVM recording tests.
+
+The smoke check requires CPU helper loading and real OS, JDK and automatic reads. It covers bounded numbers, UUIDs, native memory, the Kotlin DSL and adapter, the JCA wrapper and provider reseeding. Scripted readers exercise paired fallback, recovery and retry exhaustion on any CPU. The host JVM reads the native recording and verifies all five event types, including the transition directions and retry threshold. The `graalvmTest` source set stays out of all published artifacts.
 
 ### Packaged platform tests
 

@@ -17,3 +17,12 @@
 plugins {
     java
 }
+
+dependencies {
+    compileOnly(libs.jspecify)
+}
+
+// This internal tool exposes its entry points at package scope.
+tasks.javadoc {
+    (options as StandardJavadocDocletOptions).memberLevel = JavadocMemberLevel.PACKAGE
+}

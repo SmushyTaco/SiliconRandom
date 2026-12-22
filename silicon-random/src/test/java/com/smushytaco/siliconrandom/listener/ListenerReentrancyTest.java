@@ -19,6 +19,7 @@ package com.smushytaco.siliconrandom.listener;
 import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.TestSources;
+import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.internal.Reader;
 import org.jspecify.annotations.NonNull;
@@ -51,7 +52,7 @@ class ListenerReentrancyTest {
                 SiliconRandom.builder()
                         .sources(Source.RDSEED, Source.RDRAND)
                         .dynamicFallback(true)
-                        .probeOnCreation(false)
+                        .startupCheck(StartupCheck.NONE)
                         .statistics(true)
                         .configuration();
         return TestSources.select(
@@ -65,7 +66,7 @@ class ListenerReentrancyTest {
                 TestSources.select(
                         SiliconRandom.builder()
                                 .sources(Source.OS)
-                                .probeOnCreation(false)
+                                .startupCheck(StartupCheck.NONE)
                                 .configuration(),
                         Engine.QUIET,
                         _ -> constant((byte) 0x33));

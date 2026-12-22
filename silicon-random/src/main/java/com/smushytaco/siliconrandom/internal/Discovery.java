@@ -24,8 +24,6 @@ import com.smushytaco.siliconrandom.platform.*;
 import com.smushytaco.siliconrandom.report.SelectionAttempt;
 import org.jspecify.annotations.Nullable;
 
-import java.io.FileNotFoundException;
-import java.io.IOException;
 import java.security.Provider;
 import java.security.Security;
 import java.util.*;
@@ -47,7 +45,7 @@ import java.util.function.Supplier;
  */
 public final class Discovery {
     private static final class Holder {
-        static final Discovery INSTANCE = new Discovery();
+        static final Discovery INSTANCE = new Discovery(NativeAccess::cpu);
     }
 
     /**
@@ -59,6 +57,21 @@ public final class Discovery {
         return Holder.INSTANCE;
     }
 
+    /** Loads one verified CPU binding for the current host, including its feature probe. */
+    @FunctionalInterface
+    interface CpuLoader {
+        /**
+         * Loads the CPU helper and determines the supported instructions.
+         *
+         * @param os host operating system
+         * @param arch JVM architecture
+         * @return verified CPU binding
+         * @throws Throwable if loading, linking or feature detection fails
+         */
+        NativeAccess.Cpu load(OperatingSystem os, Architecture arch) throws Throwable;
+    }
+
+    private final CpuLoader loader;
     private final Architecture arch;
     private final OperatingSystem os;
     private final boolean access;
@@ -106,16 +119,14 @@ public final class Discovery {
             var result = bindings.get(source);
             if (result != null) return result;
             // Only a recursive call from the loader can observe an unresolved instruction.
-            var pending = new SourceInfo(
-                    source, source.type(), Availability.UNKNOWN, Backend.FFM, 64,
-                    Optional.of("CPU discovery in progress"));
-            return new Binding(pending, new Rejected(pending,
-                    new SelectionAttempt(source, pending.availability(), pending.diagnostic()), null));
+            return reject(source, FailureReason.DISCOVERY_IN_PROGRESS, "CPU discovery in progress");
         }
     }
 
+    /** Creates an independent discovery cache with the supplied lazy CPU loader. */
     @SuppressWarnings("java:S3358")
-    private Discovery() {
+    Discovery(CpuLoader loader) {
+        this.loader = loader;
         arch =
                 switch (System.getProperty("os.arch").toLowerCase(Locale.ROOT)) {
                     case "x86_64", "amd64" -> Architecture.X86_64;
@@ -145,13 +156,13 @@ public final class Discovery {
             boolean x86Instruction = s == Source.RDRAND || s == Source.RDSEED;
             if ((arch != Architecture.X86_64 && arch != Architecture.AARCH64)
                     || (s.isHardware() && x86Instruction != (arch == Architecture.X86_64)))
-                rejected = reject(s, Availability.UNSUPPORTED_ARCHITECTURE, arch.name());
+                rejected = reject(s, FailureReason.UNSUPPORTED_ARCHITECTURE, arch.name());
             else if (os == OperatingSystem.OTHER)
-                rejected = reject(s, Availability.UNSUPPORTED_OS, os.name());
+                rejected = reject(s, FailureReason.UNSUPPORTED_OS, os.name());
             else if (!access)
                 rejected = reject(
                         s,
-                        Availability.NATIVE_ACCESS_DISABLED,
+                        FailureReason.NATIVE_ACCESS_DISABLED,
                         "Enable native access for "
                                 + Optional.ofNullable(Discovery.class.getModule().getName())
                                         .orElse("ALL-UNNAMED"));
@@ -178,7 +189,7 @@ public final class Discovery {
             if (jdkBinding == null) {
                 Provider sun = Security.getProvider("SUN");
                 jdkBinding = sun == null || sun.getService("SecureRandom", "DRBG") == null
-                        ? reject(Source.JDK, Availability.PROBE_FAILED, "SUN DRBG unavailable")
+                        ? reject(Source.JDK, FailureReason.JDK_DRBG_UNAVAILABLE, "SUN DRBG unavailable")
                         : ready(Source.JDK, JdkReader::open);
             }
             return jdkBinding;
@@ -194,7 +205,7 @@ public final class Discovery {
                 try {
                     osBinding = ready(Source.OS, NativeAccess.os(os));
                 } catch (RuntimeException | LinkageError e) {
-                    osBinding = reject(Source.OS, Availability.NATIVE_LIBRARY_MISSING, e.toString());
+                    osBinding = reject(Source.OS, FailureReason.NATIVE_LINK_FAILED, e.toString(), e);
                 }
             }
             return osBinding;
@@ -228,7 +239,7 @@ public final class Discovery {
     private static boolean acceptsCpuResult(Map<Source, Binding> bindings, Source source) {
         if (!source.isHardware()) return false;
         var prior = bindings.get(source);
-        return prior == null || prior.info.availability() == Availability.NATIVE_IO_FAILED;
+        return prior == null || prior.info.retryable();
     }
 
     private CpuSnapshot loadCpu(CpuSnapshot previous) {
@@ -236,22 +247,14 @@ public final class Discovery {
         bindings.putAll(previous.bindings);
         NativeAccess.Cpu nativeCpu;
         try {
-            nativeCpu = NativeAccess.cpu(os, arch);
+            nativeCpu = loader.load(os, arch);
         } catch (Throwable failure) {
             if (failure instanceof Error error && !(error instanceof LinkageError)) throw error;
-            IOException cause = failure instanceof IOException io ? io : null;
-            var status =
-                    switch (failure) {
-                        case IOException io when NativeAccess.integrityFailure(io) ->
-                                Availability.NATIVE_INTEGRITY_FAILED;
-                        case FileNotFoundException _ -> Availability.NATIVE_LIBRARY_MISSING;
-                        case IOException _ -> Availability.NATIVE_IO_FAILED;
-                        default -> Availability.NATIVE_LIBRARY_MISSING;
-                    };
+            var reason = NativeAccess.failureReason(failure);
             String diagnostic = failure.toString();
             for (Source s : Source.values()) {
                 if (acceptsCpuResult(bindings, s))
-                    bindings.put(s, reject(s, status, diagnostic, cause));
+                    bindings.put(s, reject(s, reason, diagnostic, failure));
             }
             return new CpuSnapshot(bindings, previous.vendor, previous.model, false);
         }
@@ -259,7 +262,7 @@ public final class Discovery {
             if (!acceptsCpuResult(bindings, s)) continue;
             bindings.put(s, nativeCpu.supports(s)
                     ? ready(s, nativeCpu.reader(s))
-                    : reject(s, Availability.UNSUPPORTED_CPU, "Instruction not advertised by CPU or OS"));
+                    : reject(s, FailureReason.UNSUPPORTED_CPU, "Instruction not advertised by CPU or OS"));
         }
         return new CpuSnapshot(
                 bindings,
@@ -269,11 +272,12 @@ public final class Discovery {
     }
 
     /**
-     * Retries CPU helper discovery after a cached {@link Availability#NATIVE_IO_FAILED} result.
-     * Call this after repairing a temporary storage or resource I/O problem. An unset, blank or
-     * invalid {@code java.io.tmpdir} is an I/O failure. Each retry reads the property again.
-     * The retry repeats verification, extraction, linking and feature detection. It does not initiate first
-     * discovery, replace a loaded helper or retry integrity, platform or access failures.
+     * Retries CPU discovery after a cached {@link Availability#NATIVE_IO_FAILED} result or
+     * an inconclusive Windows ARM64 instruction probe ({@link Availability#DISCOVERY_FAILED}).
+     * Call this after correcting the underlying I/O, process or processor coverage problem.
+     * Each attempt rereads {@code java.io.tmpdir} and repeats verification, extraction, linking
+     * and feature detection. It cannot initiate first discovery, replace a loaded helper or
+     * retry integrity failures, denied native access or confirmed unsupported instructions.
      *
      * <p>Only one retry runs at a time. Until its result is published, readers can still see the
      * previous diagnostics. Existing generators retain their selected readers and reports. Create
@@ -288,22 +292,21 @@ public final class Discovery {
         var prior = previous.bindings.get(cpuSource);
         return !previous.loaded
                 && prior != null
-                && prior.info.availability() == Availability.NATIVE_IO_FAILED
+                && prior.info.retryable()
                 && discoverCpu(previous);
     }
 
-    private static Binding reject(Source s, Availability status, String reason) {
-        return reject(s, status, reason, null);
+    private static Binding reject(Source source, FailureReason reason, String diagnostic) {
+        return reject(source, reason, diagnostic, null);
     }
 
+    /** One immutable failure is shared by discovery, listeners and the cached selection attempt. */
     private static Binding reject(
-            Source s, Availability status, String reason, @Nullable IOException cause) {
-        Backend backend = s == Source.JDK ? Backend.JCA : Backend.FFM;
-        int wordSize = s.isHardware() ? 64 : 0;
-        var info = new SourceInfo(s, s.type(), status, backend, wordSize, Optional.of(reason));
-        var diagnostic = Optional.of(s + ": " + reason);
-        var notice = new SourceInfo(s, s.type(), status, backend, wordSize, diagnostic);
-        return new Binding(info, new Rejected(notice, new SelectionAttempt(s, status, diagnostic), cause));
+            Source source, FailureReason reason, String diagnostic, @Nullable Throwable cause) {
+        var failure = Optional.of(new Failure(FailureStage.DISCOVERY, reason, source + ": " + diagnostic));
+        var info = new SourceInfo(source, source == Source.JDK ? Backend.JCA : Backend.FFM,
+                source.isHardware() ? 64 : 0, failure);
+        return new Binding(info, new Rejected(info, new SelectionAttempt(source, failure), cause));
     }
 
     private static Binding ready(Source s, Reader reader) {
@@ -313,7 +316,7 @@ public final class Discovery {
     private static Binding ready(Source s, Supplier<Reader> factory) {
         return new Binding(
                 new SourceInfo(
-                        s, s.type(), Availability.AVAILABLE,
+                        s,
                         s == Source.JDK ? Backend.JCA : Backend.FFM,
                         s.isHardware() ? 64 : 0, Optional.empty()),
                 factory);
@@ -341,9 +344,9 @@ public final class Discovery {
 
     /**
      * An immutable rejection can be reported without capturing a stack trace. A strict request
-     * or a failed selection gets a fresh exception with the original I/O cause.
+     * or a failed selection gets a fresh exception with the original cause.
      */
-    record Rejected(SourceInfo info, SelectionAttempt attempt, @Nullable IOException cause)
+    record Rejected(SourceInfo info, SelectionAttempt attempt, @Nullable Throwable cause)
             implements Supplier<Reader> {
         @Override
         public Reader get() {
@@ -352,16 +355,17 @@ public final class Discovery {
 
         SourceUnavailableException exception() {
             Source source = info.source();
-            String message = info.diagnostic().orElseThrow();
+            var failure = info.failure().orElseThrow();
+            String message = failure.diagnostic();
             SourceUnavailableException error = switch (info.availability()) {
                 case NATIVE_ACCESS_DISABLED -> new NativeAccessException(source, message);
                 case UNSUPPORTED_ARCHITECTURE -> new UnsupportedArchitectureException(source, message);
                 case UNSUPPORTED_CPU -> new UnsupportedInstructionException(source, message);
                 case UNSUPPORTED_OS -> new UnsupportedOperatingSystemException(source, message);
                 case NATIVE_LIBRARY_MISSING, NATIVE_IO_FAILED ->
-                        new NativeLibraryLoadException(source, message);
-                case NATIVE_INTEGRITY_FAILED -> new NativeLibraryIntegrityException(source, message);
-                default -> new SourceUnavailableException(source, message);
+                        new NativeLibraryLoadException(source, failure);
+                case NATIVE_INTEGRITY_FAILED -> new NativeLibraryIntegrityException(source, failure);
+                default -> new SourceUnavailableException(source, failure);
             };
             if (cause != null) error.initCause(cause);
             return error;

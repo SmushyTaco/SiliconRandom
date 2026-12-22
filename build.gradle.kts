@@ -274,7 +274,7 @@ val apiJdk = javaToolchains.launcherFor {
 }
 val checkReleaseJars = tasks.register<JavaExec>("checkReleaseJars") {
     group = "verification"
-    description = "Check release JARs for CI diagnostics and verify the bundled native files."
+    description = "Verify native files and GraalVM metadata and exclude CI diagnostics from release JARs."
     javaLauncher.set(apiJdk)
     classpath = apiTool
     mainClass.set("com.smushytaco.siliconrandom.verification.ReleaseJars")

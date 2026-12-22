@@ -20,12 +20,14 @@ import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.exception.NativeRandomException;
 import com.smushytaco.siliconrandom.internal.Reader;
 import com.smushytaco.siliconrandom.platform.Architecture;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 import com.smushytaco.siliconrandom.platform.OperatingSystem;
 import org.jspecify.annotations.Nullable;
 
 import java.io.EOFException;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.Serial;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
@@ -37,16 +39,46 @@ import static java.lang.foreign.ValueLayout.*;
 public final class NativeAccess {
     private NativeAccess() {}
 
+    /** The isolated instruction probe could not establish a reliable CPU feature mask. */
+    public static final class ProbeFailure extends IOException {
+        @Serial private static final long serialVersionUID = 1L;
+
+        private final FailureReason reason;
+
+        /**
+         * Creates an inconclusive instruction probe result.
+         *
+         * @param reason failure reported by the probe or its host
+         * @param message reason support could not be determined
+         */
+        public ProbeFailure(FailureReason reason, String message) {
+            super(message);
+            this.reason = reason;
+        }
+
+        /** Retains the underlying launch or interruption failure for strict source requests. */
+        ProbeFailure(FailureReason reason, String message, Throwable cause) {
+            this(reason, message);
+            initCause(cause);
+        }
+    }
+
     /**
-     * Separates corrupt image data from retryable storage failures.
+     * Classifies CPU helper errors at the native boundary without interpreting exception text.
      *
-     * @param failure error encountered while loading the helper
-     * @return whether the image was truncated or corrupt
+     * @param failure error encountered while loading or probing the helper
+     * @return the specific verification, probe, storage or linking failure
      */
-    public static boolean integrityFailure(IOException failure) {
-        return failure instanceof NativeImage.IntegrityFailure
-                || failure instanceof java.util.zip.ZipException
-                || failure instanceof EOFException;
+    public static FailureReason failureReason(Throwable failure) {
+        return switch (failure) {
+            case NativeImage.IntegrityFailure integrity -> integrity.reason;
+            case ProbeFailure probe -> probe.reason;
+            case java.util.zip.ZipException _, EOFException _ -> FailureReason.NATIVE_ARCHIVE_CORRUPT;
+            case FileNotFoundException _ -> FailureReason.NATIVE_LIBRARY_MISSING;
+            case IOException _ -> FailureReason.NATIVE_IO_FAILED;
+            case LinkageError _, IllegalArgumentException _ -> FailureReason.NATIVE_LINK_FAILED;
+            default -> FailureReason.DISCOVERY_FAILED;
+        };
     }
 
     private static MethodHandle function(

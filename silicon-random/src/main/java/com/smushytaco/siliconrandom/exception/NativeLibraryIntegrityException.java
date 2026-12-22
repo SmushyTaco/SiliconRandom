@@ -18,6 +18,7 @@ package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.platform.Availability;
+import com.smushytaco.siliconrandom.platform.Failure;
 
 import java.io.Serial;
 
@@ -36,9 +37,11 @@ public final class NativeLibraryIntegrityException extends NativeLibraryLoadExce
      * Creates a failure for the affected source.
      *
      * @param source source that failed
-     * @param message diagnostic description
+     * @param failure verification failure
+     * @throws IllegalArgumentException if the reason is unrelated to integrity
      */
-    public NativeLibraryIntegrityException(Source source, String message) {
-        super(source, message);
+    public NativeLibraryIntegrityException(Source source, Failure failure) {
+        if (!failure.integrityFailure()) throw new IllegalArgumentException("Expected an integrity failure");
+        super(source, failure);
     }
 }

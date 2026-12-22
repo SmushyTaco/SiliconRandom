@@ -16,6 +16,7 @@
 
 package com.smushytaco.siliconrandom.internal.ffm;
 
+import com.smushytaco.siliconrandom.platform.FailureReason;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
@@ -60,11 +61,13 @@ class NativeImageTest {
         var original = image.load();
         for (int length : List.of(0, original.length - 1)) {
             var truncated = new ByteArrayInputStream(original, 0, length);
-            assertThrows(NativeImage.IntegrityFailure.class, () -> image.verify(truncated));
+            var shortRead = assertThrows(NativeImage.IntegrityFailure.class, () -> image.verify(truncated));
+            assertEquals(FailureReason.NATIVE_SIZE_MISMATCH, NativeAccess.failureReason(shortRead));
         }
         original[original.length - 1] ^= 1;
         var modified = new ByteArrayInputStream(original);
         var failure = assertThrows(NativeImage.IntegrityFailure.class, () -> image.verify(modified));
+        assertEquals(FailureReason.NATIVE_DIGEST_MISMATCH, NativeAccess.failureReason(failure));
         assertTrue(failure.getMessage().contains("SHA-256"));
     }
 
@@ -98,7 +101,8 @@ class NativeImageTest {
     void rejectsTrailingBytesWithoutReadingTheRestOfTheStream() throws Exception {
         var image = NativeDigests.IMAGES.get("linux-aarch64");
         var oversized = new ByteArrayInputStream(Arrays.copyOf(image.load(), image.size() + 1000));
-        assertThrows(NativeImage.IntegrityFailure.class, () -> image.verify(oversized));
+        var failure = assertThrows(NativeImage.IntegrityFailure.class, () -> image.verify(oversized));
+        assertEquals(FailureReason.NATIVE_SIZE_MISMATCH, NativeAccess.failureReason(failure));
         assertEquals(999, oversized.available());
     }
 }

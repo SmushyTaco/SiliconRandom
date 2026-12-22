@@ -22,8 +22,6 @@ public enum HealthStatus {
     HEALTHY,
     /** Intermittent unavailability. */
     DEGRADED,
-    /** Source unavailable. */
-    UNAVAILABLE,
     /** No successful reads or backend failure. */
     FAILED
 }

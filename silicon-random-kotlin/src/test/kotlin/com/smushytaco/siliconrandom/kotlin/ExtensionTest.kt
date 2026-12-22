@@ -136,7 +136,7 @@ class ExtensionTest {
             retryTimeout = 100.milliseconds
             maxRetries = 2
             statistics = true
-            probeOnCreation = false
+            startupCheck = StartupCheck.NONE
         }
         val value: Source = rng.source
         assertEquals(Source.JDK, value)

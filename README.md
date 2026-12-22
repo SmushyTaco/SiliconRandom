@@ -17,11 +17,11 @@ byte[] payload = rng.bytes(32);
 
 ## Install
 
-The project is configured for version `1.0.0`. Before a Central release, run `./gradlew publishToMavenLocal` in this checkout and add `mavenLocal()` to your consuming build. The coordinates are the same in either repository.
+The project is configured for version `2.0.0`. Before a Central release, run `./gradlew publishToMavenLocal` in this checkout and add `mavenLocal()` to your consuming build. The coordinates are the same in either repository.
 
 ```kotlin
 dependencies {
-    implementation(platform("com.smushytaco:silicon-random-bom:1.0.0"))
+    implementation(platform("com.smushytaco:silicon-random-bom:2.0.0"))
     implementation("com.smushytaco:silicon-random")
     // Optional
     implementation("com.smushytaco:silicon-random-kotlin")
@@ -29,7 +29,7 @@ dependencies {
 }
 ```
 
-For Maven, use `com.smushytaco:silicon-random:1.0.0` directly or import the BOM with `type=pom` and `scope=import` in dependency management. Published Java packages and modules use JSpecify `@NullMarked`. Nullable Java contracts are explicit. Missing values in the core API use `Optional` or `OptionalLong`.
+For Maven, use `com.smushytaco:silicon-random:2.0.0` directly or import the BOM with `type=pom` and `scope=import` in dependency management. Published Java packages and modules use JSpecify `@NullMarked`. Nullable Java contracts are explicit. Missing values in the core API use `Optional` or `OptionalLong`.
 
 Enable native access when launching the JVM.
 
@@ -53,6 +53,81 @@ All three library JARs have explicit JPMS descriptors. Add the modules your appl
 Include the core JAR and, for Kotlin, the Kotlin standard library on the module path. A named consumer using `ServiceLoader` to find the JCA provider must declare `uses java.security.Provider;`. Discovery leaves the JVM's global provider order unchanged.
 
 For a custom runtime, include the application module and its dependencies on the `jlink` module path. Include the JCA module in the module graph if you use its provider. JSpecify is optional at runtime. Add `jdk.jfr` to the linked modules if you need Flight Recorder events. The native access flag still applies to the linked launcher.
+
+### GraalVM 25
+
+On the GraalVM JVM, use the same dependencies and native access flag as on Temurin. The [CI matrix](.github/workflows/build.yml) runs the library and consumer JUnit suites on the JVM and builds a separate native executable on each target.
+
+| Target | GraalVM JVM | Native Image | Native Image JFR |
+| --- | --- | --- | --- |
+| Linux x64 | Yes | Yes | Yes |
+| Linux ARM64 | Yes | Yes | Yes |
+| macOS ARM64 | Yes | Yes | Yes |
+| Windows x64 | Yes | Yes | Unavailable |
+
+These are the [GraalVM 25 FFM targets](https://www.graalvm.org/jdk25/reference-manual/native-image/native-code-interoperability/ffm-api/). The wider [JVM platform list](#platforms-and-development) also includes macOS x64, Windows ARM64 and FreeBSD. Native Image support here covers dynamically linked classpath builds. A CPU instruction still has to be available on the machine running the executable.
+
+The core JAR supplies resource, downcall and runtime initialization metadata. Preserve `META-INF/native-image/` and the bundled native files if you repackage it. For a classpath application with dependencies in `lib`, run the following from a GraalVM 25 environment with the [native build tools](https://www.graalvm.org/jdk25/reference-manual/native-image/) installed.
+
+```sh
+native-image --no-fallback --enable-native-access=ALL-UNNAMED -cp "app.jar:lib/*" example.Main app
+```
+
+On Windows use `native-image.cmd` and `"app.jar;lib/*"`. The executable needs a writable temporary directory that allows native library loading. Kotlin consumers should include the Kotlin standard library. The JCA smoke check passes a `SiliconRandomProvider` instance explicitly to `SecureRandom.getInstance`.
+
+On Linux and macOS, add `--enable-monitoring=jfr` at build time to include [Native Image Flight Recorder](https://www.graalvm.org/jdk25/reference-manual/native-image/debugging-and-diagnostics/JFR/). Enable the SiliconRandom events in a recording configuration and pass `-XX:StartFlightRecording=settings=smoke.jfc,filename=smoke.jfr,dumponexit=true` to the executable. [The verification guide](CONTRIBUTING.md#graalvm-verification) shows how to create the settings file and validate a recording. Windows supports JFR on the regular GraalVM JVM.
+
+## Failure reporting in 2.0
+
+Recompile all consumers and upgrade the core, Kotlin and JCA artifacts together. Version 2 replaces the old `PROBE_FAILED` status with separate discovery, reader initialization and startup sampling statuses. Update exhaustive switches and Kotlin `when` expressions.
+
+`Source.info()` describes cached discovery. A generator's `selectionReport().attempts()` describes what happened when each candidate was tried. A successfully discovered backend can still fail to open a reader or supply its first sample.
+
+| Availability | Detailed reasons |
+| --- | --- |
+| `NATIVE_INTEGRITY_FAILED` | `NATIVE_ARCHIVE_CORRUPT`, `NATIVE_SIZE_MISMATCH`, `NATIVE_DIGEST_MISMATCH`, `NATIVE_DIGEST_UNAVAILABLE` |
+| `DISCOVERY_FAILED` | Missing JDK DRBG, inconclusive CPU probe or another discovery error |
+| `READER_INITIALIZATION_FAILED` | The selected backend could not open a reader |
+| `STARTUP_PROBE_FAILED` | Sampling failed, for example `RETRY_LIMIT_EXCEEDED`, `GENERATION_TIMEOUT` or `STARTUP_CHECK_FAILED` |
+
+Both `SourceInfo` and `SelectionAttempt` now take an `Optional<Failure>` in place of the old availability and diagnostic arguments. An empty value means success. The records derive `availability()` from the failure, and retain `diagnostic()` for display. Use `failureReason()` for program logic. The native load and integrity exception constructors now accept a `Failure` in place of a message.
+
+```java
+import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.FailureReason;
+
+var info = Source.RDSEED.info();
+boolean digestMismatch = info.failureReason()
+        .filter(FailureReason.NATIVE_DIGEST_MISMATCH::equals).isPresent();
+boolean canRetryDiscovery = info.retryable();
+```
+
+```kotlin
+import com.smushytaco.siliconrandom.Source
+import com.smushytaco.siliconrandom.kotlin.*
+import com.smushytaco.siliconrandom.platform.FailureReason
+
+val info = Source.RDSEED.info()
+val digestMismatch = info.failureReasonOrNull == FailureReason.NATIVE_DIGEST_MISMATCH
+val canRetryDiscovery = info.retryable
+```
+
+A `Failure` contains a `FailureStage`, a `FailureReason` and a diagnostic. The stage distinguishes `DISCOVERY`, `READER_INITIALIZATION`, `STARTUP_PROBE`, `GENERATION`, `HEALTH_PROBE` and aggregate `SELECTION` failures. A timeout during startup rejects a candidate with `Availability.STARTUP_PROBE_FAILED` and `FailureReason.GENERATION_TIMEOUT`. A timeout during ordinary generation leaves discovery unchanged.
+
+The `onSourceUnavailable` listener receives the same structured rejection as the attempt. Catch `SourceException` for an individual failure with a `source()`. When multiple candidates all fail, `NoAvailableSourceException.attempts()` preserves their order and each rejection. The original exceptions remain available through `getSuppressed()`. Catch `SiliconRandomException` to handle either branch.
+
+A live `probe()` returns a `HealthReport`. Backend errors populate `failure()` with stage `HEALTH_PROBE`. A hardware instruction may also temporarily supply no word. Such misses increment `failedReads()` and leave the failure empty. Check `status()` even when `failure()` is empty.
+
+Kotlin extensions provide `failureOrNull`, `failureStageOrNull`, `failureReasonOrNull` and `diagnosticOrNull` on source snapshots, attempts and health reports. Exceptions expose `failureStage`, `failureReason` and either `source` or `attempts` on the corresponding subtype.
+
+`retryable()` describes eligibility for explicit CPU rediscovery after fixing the underlying problem. It never triggers a retry. The retry policy for an individual generation request remains independent.
+
+### Migrating configuration and report construction
+
+- Create immutable policies with `SiliconRandom.builder().configuration()` or `existing.toBuilder().configuration()`. Replace explicit `SiliconRandom.Builder` types with `RandomConfig.Builder`. Snapshots exclude listeners. Use `SiliconRandom.create(policy, listener)` to attach one to a generator.
+- Replace `probeOnCreation(false)` with `startupCheck(StartupCheck.NONE)` and `true` with `StartupCheck.BASIC`. Kotlin DSL callers set `startupCheck = StartupCheck.BASIC`. Choose `EXTENDED` for the sixteen-word check.
+- Omit the output type when constructing `SourceInfo`. Pass just the ordered attempts to `SelectionReport`. Only the last candidate may succeed. The selected source and fallback flag are derived from that history.
+- Omit the status when constructing `HealthReport` and supply an optional structured failure in place of the diagnostic. Remove references to `HealthStatus.UNAVAILABLE`. Generated and cumulative byte totals must match their per-source contributions.
 
 ## API packages
 
@@ -268,9 +343,9 @@ A pinned CPU source throws `NativeLibraryIntegrityException` for verification fa
 
 If a custom class loader asks for CPU capabilities while supplying the helper on the same thread, pending instructions temporarily report `UNKNOWN`. A strict request fails with `SourceUnavailableException`, and selection can continue to a permitted alternative. The original lookup alone publishes the final result. Snapshots taken during that callback retain the temporary status.
 
-### Recovering after a temporary I/O failure
+### Retrying CPU discovery
 
-CPU discovery caches failures. An unset, blank or invalid `java.io.tmpdir` produces `NATIVE_IO_FAILED` before extraction. After restoring a trusted, writable temporary directory, Java and Kotlin callers can explicitly retry discovery.
+CPU discovery caches failures. An unset, blank or invalid `java.io.tmpdir` produces `NATIVE_IO_FAILED` before extraction. Java and Kotlin callers can explicitly retry discovery after restoring a trusted, writable temporary directory or resolving a Windows ARM64 probe failure (`DISCOVERY_FAILED`).
 
 ```java
 import com.smushytaco.siliconrandom.SiliconRandom;
@@ -298,7 +373,7 @@ Java calls the operating system functions directly through FFM in [NativeAccess.
 
 An architecture target indicates a bundled binary. Instruction availability depends on what the host exposes. CI runs JUnit on all eight targets. FreeBSD uses x86-64 and ARM64 virtual machines, with ARM64 emulated. The tests require the native library and OS randomness service on every target. They exercise CPU instructions when the guest exposes them and check rejection otherwise.
 
-On Windows ARM64, first CPU discovery launches a verified native probe in a separate process. It checks `RNDR` and `RNDRRS` independently across Windows processor groups. Only instructions supported by every logical processor are enabled. A blocked launch, crash, five-second timeout, incomplete coverage or spare CPU hot-add capacity disables direct hardware sources. In that case `auto()` prefers `BCryptGenRandom`, then the JDK.
+On Windows ARM64, first CPU discovery launches a verified native probe in a separate process. It checks `RNDR` and `RNDRRS` independently across Windows processor groups. Only instructions supported by every logical processor are enabled. A completed check reports `UNSUPPORTED_CPU` for each instruction that is unavailable across the processor set. If the probe cannot establish support, both instructions report `DISCOVERY_FAILED`. The reason identifies `PROBE_LAUNCH_FAILED`, `PROBE_TIMEOUT` (five seconds), `PROBE_INTERRUPTED`, `PROBE_INVALID_RESULT` (including crashes), `PROBE_AFFINITY_FAILED` or `PROBE_COVERAGE_INCOMPLETE` (including spare CPU hot-add capacity). Direct hardware reads stay disabled and `auto()` prefers `BCryptGenRandom`, then the JDK. A pinned request throws `SourceUnavailableException` with the probe failure as its cause.
 
 Discovery caches the result. Subsequent hardware reads use the DLL directly. Choosing `os()` or `jdk()` alone never launches the probe.
 

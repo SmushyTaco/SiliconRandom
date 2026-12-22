@@ -18,11 +18,18 @@ package consumer;
 
 import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.FailureReason;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 
 /** Exercises the published Java library on the class path without native access. */
 final class Main {
     static void main() {
-        var report = SiliconRandom.jdk().generate(new byte[32]);
+        var generator = SiliconRandom.prefer(Source.OS, Source.JDK);
+        var rejected = generator.selectionReport().attempts().getFirst();
+        if (rejected.failureReason().orElseThrow() != FailureReason.NATIVE_ACCESS_DISABLED
+                || rejected.failure().orElseThrow().stage() != FailureStage.DISCOVERY
+                || rejected.retryable() || rejected.integrityFailure()) throw new AssertionError(rejected);
+        var report = generator.generate(new byte[32]);
         if (report.bytesFrom(Source.JDK) != 32) throw new AssertionError(report);
     }
 }

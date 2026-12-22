@@ -49,9 +49,18 @@ public record RandomStatistics(
         long fallbackEvents,
         long recoveryEvents,
         Map<Source, Long> bytesBySource) {
-    /** Copies the source totals into an immutable snapshot. */
+    /**
+     * Copies source totals. Independent counters may reflect different points in time during
+     * concurrent generation, so only the byte totals are compared across fields.
+     *
+     * @throws IllegalArgumentException for negative measurements or inconsistent byte totals
+     */
     public RandomStatistics {
         bytesBySource = Map.copyOf(bytesBySource);
+        GenerationReport.validateTotals(bytesGenerated, bytesBySource);
+        if (generationRequests < 0 || hardwareAttempts < 0 || hardwareRetries < 0 || failedRequests < 0
+                || generationTime.isNegative() || fallbackEvents < 0 || recoveryEvents < 0)
+            throw new IllegalArgumentException("Negative statistics measurement");
     }
 
     /**

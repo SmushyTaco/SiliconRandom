@@ -39,7 +39,8 @@ public interface RandomListener {
 
     /**
      * Called when a candidate cannot be used, including a rejected fallback partner. The preferred
-     * source may still be selected.
+     * source may still be selected. Inspect {@link SourceInfo#failureReason()} for the cause
+     * and {@link SourceInfo#retryable()} for CPU rediscovery eligibility.
      *
      * @param info unavailable source and reason
      */
@@ -74,7 +75,7 @@ public interface RandomListener {
      * the original failure is attached to it as a suppressed exception when suppression is enabled.
      *
      * @param source failing source
-     * @param exception terminal failure
+     * @param exception terminal failure with structured details in {@link RandomGenerationException#failure()}
      */
     default void onFailure(Source source, RandomGenerationException exception) {}
 }

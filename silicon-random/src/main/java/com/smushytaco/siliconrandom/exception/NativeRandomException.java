@@ -17,6 +17,8 @@
 package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 
 import java.io.Serial;
 
@@ -40,6 +42,7 @@ public final class NativeRandomException extends RandomGenerationException {
     public NativeRandomException(String operation, int code, String reason) {
         super(
                 Source.OS,
+                FailureReason.NATIVE_RANDOM_FAILED,
                 operation
                         + " failed ("
                         + code
@@ -67,5 +70,16 @@ public final class NativeRandomException extends RandomGenerationException {
      */
     public int errorCode() {
         return errorCode;
+    }
+
+    private NativeRandomException(NativeRandomException original, Failure details) {
+        super(Source.OS, details);
+        operation = original.operation;
+        errorCode = original.errorCode;
+    }
+
+    @Override
+    RandomGenerationException startupCopy(Failure details) {
+        return new NativeRandomException(this, details);
     }
 }

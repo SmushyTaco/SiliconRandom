@@ -19,6 +19,7 @@ package com.smushytaco.siliconrandom.internal.ffm;
 import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.TestSources;
+import com.smushytaco.siliconrandom.config.RandomConfig;
 import com.smushytaco.siliconrandom.config.RecoveryPolicy;
 import com.smushytaco.siliconrandom.config.RetryStrategy;
 import com.smushytaco.siliconrandom.config.StartupCheck;
@@ -26,9 +27,7 @@ import com.smushytaco.siliconrandom.exception.*;
 import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.internal.Reader;
 import com.smushytaco.siliconrandom.listener.RandomListener;
-import com.smushytaco.siliconrandom.platform.Availability;
-import com.smushytaco.siliconrandom.platform.OperatingSystem;
-import com.smushytaco.siliconrandom.platform.SourceInfo;
+import com.smushytaco.siliconrandom.platform.*;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -83,6 +82,8 @@ class FaultInjectionTest {
         var target = ByteBuffer.allocateDirect(34).position(1).limit(33);
         var thrown = assertThrows(HardwareFailureException.class, () -> rng.generate(target));
         assertSame(thrown, seen.get());
+        assertEquals(FailureReason.HARDWARE_FAILURE, seen.get().failureReason());
+        assertFalse(seen.get().retryable());
         assertSame(error, thrown.getCause());
         assertEquals(1, target.position());
         assertTrue(rng.sourcesUsed().isEmpty());
@@ -260,10 +261,58 @@ class FaultInjectionTest {
             return (out, n) -> write(out, n, 1);
         });
         var attempt = rng.selectionReport().attempts().getFirst();
-        assertEquals(Availability.PROBE_FAILED, attempt.availability());
+        assertEquals(Availability.READER_INITIALIZATION_FAILED, attempt.availability());
+        assertEquals(FailureReason.READER_INITIALIZATION_FAILED, attempt.failureReason().orElseThrow());
+        assertEquals(FailureStage.READER_INITIALIZATION, attempt.failure().orElseThrow().stage());
+        assertEquals(attempt.failure(), recorded.get().failure());
+        assertFalse(attempt.retryable());
         assertEquals("reader creation failed", attempt.diagnostic().orElseThrow());
-        assertEquals(Availability.PROBE_FAILED, recorded.get().availability());
+        assertEquals(Availability.READER_INITIALIZATION_FAILED, recorded.get().availability());
         assertEquals(Source.OS, rng.source());
         assertTrue(Source.JDK.isAvailable());
+    }
+
+    /** One shared native error must retain its native code and acquire only the local stage. */
+    @Test
+    void identicalReaderFailureIsClassifiedAtTheOperationBoundary() {
+        var error = new NativeRandomException("test", 17, "unavailable");
+        Reader broken = (_, _) -> { throw error; };
+        var config = RandomConfig.operatingSystem();
+        var startup = assertThrows(NativeRandomException.class,
+                () -> TestSources.select(config, Engine.QUIET, _ -> broken));
+        assertSame(error, startup.getCause());
+        assertEquals(error.errorCode(), startup.errorCode());
+        assertEquals(error.operation(), startup.operation());
+        assertEquals(FailureStage.STARTUP_PROBE, startup.failureStage());
+        assertEquals(Availability.STARTUP_PROBE_FAILED, Availability.forRejection(startup.failure()));
+
+        var unchecked = config.toBuilder().startupCheck(StartupCheck.NONE).configuration();
+        var rng = TestSources.select(unchecked, Engine.QUIET, _ -> broken);
+        var health = rng.probe();
+        assertEquals(FailureStage.HEALTH_PROBE, health.failure().orElseThrow().stage());
+        assertEquals(error.failureReason(), health.failureReason().orElseThrow());
+        assertEquals(error.getMessage(), health.diagnostic().orElseThrow());
+        assertFalse(health.retryable());
+        assertFalse(health.integrityFailure());
+        assertSame(error, assertThrows(NativeRandomException.class, rng::nextLong));
+        assertEquals(FailureStage.GENERATION, error.failureStage());
+        var failure = error.failure();
+        assertThrows(IllegalArgumentException.class, () -> Availability.forRejection(failure));
+    }
+
+    /** An aggregate keeps the original stage and specific exception for each failed candidate. */
+    @Test
+    void mixedRejectionStagesSurviveAggregateSelection() {
+        var policy = SiliconRandom.builder().sources(Source.JDK, Source.RDSEED).maxRetries(0).configuration();
+        var error = assertThrows(NoAvailableSourceException.class, () ->
+                TestSources.select(policy, Engine.QUIET, candidate -> {
+                    if (candidate == Source.JDK) throw new SourceUnavailableException(candidate, "reader");
+                    return (_, _) -> 0;
+                }));
+        assertEquals(FailureStage.READER_INITIALIZATION, error.attempts().getFirst().failure().orElseThrow().stage());
+        var last = error.attempts().getLast();
+        assertEquals(FailureStage.STARTUP_PROBE, last.failure().orElseThrow().stage());
+        assertEquals(FailureReason.RETRY_LIMIT_EXCEEDED, last.failureReason().orElseThrow());
+        assertInstanceOf(RetryLimitExceededException.class, error.getSuppressed()[1]);
     }
 }

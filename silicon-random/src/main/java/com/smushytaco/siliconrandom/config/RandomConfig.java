@@ -18,6 +18,10 @@ package com.smushytaco.siliconrandom.config;
 
 import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.exception.SiliconRandomException;
+import com.smushytaco.siliconrandom.internal.Engine;
+import com.smushytaco.siliconrandom.listener.RandomListener;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.*;
@@ -25,93 +29,28 @@ import java.util.*;
 /**
  * Immutable selection and per-stall retry limits. Timeouts bound retries, not blocking OS calls.
  *
- * @param sources unique candidates in preference order
- * @param maxRetries maximum retry rounds per uninterrupted hardware stall
- * @param retryStrategy wait policy
- * @param retryTimeout positive per-stall budget including retry and transition callbacks
- * @param statisticsEnabled collect performance counters
- * @param startupCheck operational check for candidates
- * @param recoveryPolicy spacing of preferred-source probes during CPU fallback
- * @param dynamicFallback allow a temporary switch to a paired CPU source in the list
+ * <p>Use {@link SiliconRandom#builder()} or {@link #toBuilder()} to customize a policy.
+ * Instances have value equality and never retain listeners or runtime state.
  */
-public record RandomConfig(
-        List<Source> sources,
-        int maxRetries,
-        RetryStrategy retryStrategy,
-        Duration retryTimeout,
-        boolean statisticsEnabled,
-        StartupCheck startupCheck,
-        boolean dynamicFallback,
-        RecoveryPolicy recoveryPolicy) {
+public final class RandomConfig {
+    private final List<Source> sources;
+    private final int maxRetries;
+    private final RetryStrategy retryStrategy;
+    private final Duration retryTimeout;
+    private final boolean statisticsEnabled;
+    private final StartupCheck startupCheck;
+    private final boolean dynamicFallback;
+    private final RecoveryPolicy recoveryPolicy;
 
-    /**
-     * Creates a policy with the default recovery intervals.
-     *
-     * @param sources ordered candidates
-     * @param maxRetries maximum retries per stall
-     * @param retryStrategy wait policy
-     * @param retryTimeout retry budget
-     * @param statisticsEnabled enable counters
-     * @param probeOnCreation require a basic startup check
-     * @param dynamicFallback allow temporary CPU fallback
-     */
-    public RandomConfig(
+    private RandomConfig(
             List<Source> sources,
             int maxRetries,
             RetryStrategy retryStrategy,
             Duration retryTimeout,
             boolean statisticsEnabled,
-            boolean probeOnCreation,
-            boolean dynamicFallback) {
-        this(
-                sources,
-                maxRetries,
-                retryStrategy,
-                retryTimeout,
-                statisticsEnabled,
-                probeOnCreation ? StartupCheck.BASIC : StartupCheck.NONE,
-                dynamicFallback,
-                RecoveryPolicy.defaults());
-    }
-
-    /**
-     * Returns whether selection requires a successful startup sample.
-     *
-     * @return whether selection requires a successful startup sample
-     */
-    public boolean probeOnCreation() {
-        return startupCheck != StartupCheck.NONE;
-    }
-
-    /**
-     * Creates a configuration with a fixed source after selection.
-     *
-     * @param sources ordered candidates
-     * @param maxRetries maximum retries per stall
-     * @param retryStrategy wait policy
-     * @param retryTimeout retry budget
-     * @param statisticsEnabled enable counters
-     * @param probeOnCreation sample before selection
-     */
-    public RandomConfig(
-            List<Source> sources,
-            int maxRetries,
-            RetryStrategy retryStrategy,
-            Duration retryTimeout,
-            boolean statisticsEnabled,
-            boolean probeOnCreation) {
-        this(
-                sources,
-                maxRetries,
-                retryStrategy,
-                retryTimeout,
-                statisticsEnabled,
-                probeOnCreation,
-                false);
-    }
-
-    /** Validates limits and snapshots the unique sources in the caller's preference order. */
-    public RandomConfig {
+            StartupCheck startupCheck,
+            boolean dynamicFallback,
+            RecoveryPolicy recoveryPolicy) {
         sources = List.copyOf(sources);
         if (sources.isEmpty() || EnumSet.copyOf(sources).size() != sources.size())
             throw new IllegalArgumentException("Provide at least one source and no duplicates");
@@ -123,6 +62,89 @@ public record RandomConfig(
                 || retryTimeout.isZero()
                 || retryTimeout.compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0)
             throw new IllegalArgumentException("Invalid retry limits");
+        this.sources = sources;
+        this.maxRetries = maxRetries;
+        this.retryStrategy = retryStrategy;
+        this.retryTimeout = retryTimeout;
+        this.statisticsEnabled = statisticsEnabled;
+        this.startupCheck = startupCheck;
+        this.dynamicFallback = dynamicFallback;
+        this.recoveryPolicy = recoveryPolicy;
+    }
+
+    /** {@return unique candidates in preference order} */
+    public List<Source> sources() {
+        return sources;
+    }
+
+    /** {@return maximum retry rounds per uninterrupted hardware stall} */
+    public int maxRetries() {
+        return maxRetries;
+    }
+
+    /** {@return wait policy} */
+    public RetryStrategy retryStrategy() {
+        return retryStrategy;
+    }
+
+    /** {@return positive retry budget per stall, including retry and transition callbacks} */
+    public Duration retryTimeout() {
+        return retryTimeout;
+    }
+
+    /** {@return whether to collect performance counters} */
+    public boolean statisticsEnabled() {
+        return statisticsEnabled;
+    }
+
+    /** {@return operational check for candidate readers} */
+    public StartupCheck startupCheck() {
+        return startupCheck;
+    }
+
+    /** {@return whether paired CPU instructions may temporarily alternate} */
+    public boolean dynamicFallback() {
+        return dynamicFallback;
+    }
+
+    /** {@return spacing of recovery probes during CPU fallback} */
+    public RecoveryPolicy recoveryPolicy() {
+        return recoveryPolicy;
+    }
+
+    /**
+     * Compares every policy setting, including the order of candidate sources.
+     *
+     * @param other object to compare, possibly null
+     * @return true if both policies have identical settings
+     */
+    @Override
+    public boolean equals(Object other) {
+        return this == other || other instanceof RandomConfig that
+                && sources.equals(that.sources)
+                && maxRetries == that.maxRetries
+                && retryStrategy == that.retryStrategy
+                && retryTimeout.equals(that.retryTimeout)
+                && statisticsEnabled == that.statisticsEnabled
+                && startupCheck == that.startupCheck
+                && dynamicFallback == that.dynamicFallback
+                && recoveryPolicy.equals(that.recoveryPolicy);
+    }
+
+    /** {@return a hash of the ordered source list and all generation settings} */
+    @Override
+    public int hashCode() {
+        return Objects.hash(sources, maxRetries, retryStrategy, retryTimeout, statisticsEnabled,
+                startupCheck, dynamicFallback, recoveryPolicy);
+    }
+
+    /** {@return a description of the configuration without listeners or generator state} */
+    @Override
+    public String toString() {
+        return "RandomConfig[sources=" + sources + ", maxRetries=" + maxRetries
+                + ", retryStrategy=" + retryStrategy + ", retryTimeout=" + retryTimeout
+                + ", statisticsEnabled=" + statisticsEnabled + ", startupCheck=" + startupCheck
+                + ", dynamicFallback=" + dynamicFallback + ", recoveryPolicy=" + recoveryPolicy + "]";
     }
 
     private static final List<Source> DEFAULT_ORDER =
@@ -161,7 +183,8 @@ public record RandomConfig(
 
     private static RandomConfig preset(List<Source> sources, boolean dynamic) {
         return new RandomConfig(
-                sources, 256, RetryStrategy.ADAPTIVE, Duration.ofMillis(500), false, true, dynamic);
+                sources, 256, RetryStrategy.ADAPTIVE, Duration.ofMillis(500), false,
+                StartupCheck.BASIC, dynamic, RecoveryPolicy.defaults());
     }
 
     /**
@@ -216,7 +239,211 @@ public record RandomConfig(
      *
      * @return a mutable copy without any callbacks
      */
-    public SiliconRandom.Builder toBuilder() {
-        return new SiliconRandom.Builder(this);
+    public Builder toBuilder() {
+        return new Builder(this);
+    }
+
+    /** Mutable, single-threaded builder. Instances created by it share no mutable configuration. */
+    public static final class Builder {
+        private List<Source> order;
+        private int retries;
+        private RetryStrategy strategy;
+        private Duration timeout;
+        private boolean stats;
+        private StartupCheck startup;
+        private RecoveryPolicy recovery;
+        private boolean dynamicDefault;
+        private @Nullable Boolean dynamicOverride;
+        private RandomListener callbacks = Engine.QUIET;
+
+        /**
+         * Copies a configuration into a mutable builder without a listener.
+         *
+         * @param config settings to copy
+         */
+        private Builder(RandomConfig config) {
+            order = config.sources();
+            retries = config.maxRetries();
+            strategy = config.retryStrategy();
+            timeout = config.retryTimeout();
+            stats = config.statisticsEnabled();
+            startup = config.startupCheck();
+            recovery = config.recoveryPolicy();
+            dynamicDefault = config.dynamicFallback();
+        }
+
+        /**
+         * Sets the exact source preference order.
+         *
+         * @param first preferred source
+         * @param alternatives other allowed sources
+         * @return this builder
+         */
+        public Builder sources(Source first, Source... alternatives) {
+            var ordered = new ArrayList<Source>();
+            ordered.add(first);
+            Collections.addAll(ordered, alternatives);
+            return sources(ordered);
+        }
+
+        /**
+         * Sets the exact source preference order.
+         *
+         * @param sources ordered nonempty candidate list
+         * @return this builder
+         */
+        public Builder sources(List<Source> sources) {
+            order = List.copyOf(sources);
+            dynamicDefault = false;
+            return this;
+        }
+
+        /**
+         * Returns this builder restricted to hardware, preferring RDSEED and RNDRRS.
+         *
+         * @return this builder restricted to hardware, preferring RDSEED and RNDRRS
+         */
+        public Builder hardwareOnly() {
+            order = RandomConfig.hardwareOnly().sources();
+            dynamicDefault = true;
+            return this;
+        }
+
+        /**
+         * Returns this builder restricted to seed instructions.
+         *
+         * @return this builder restricted to seed instructions
+         */
+        public Builder freshEntropyOnly() {
+            return sources(RandomConfig.freshEntropyOnly().sources());
+        }
+
+        /**
+         * Returns this builder with the source order from {@link RandomConfig#fast()}.
+         *
+         * @return this builder with the source order from {@link RandomConfig#fast()}
+         */
+        public Builder fast() {
+            return sources(RandomConfig.fast().sources());
+        }
+
+        /**
+         * Overrides the selected policy's default. A temporary switch requires both instructions in
+         * the list with RDSEED before RDRAND or RNDRRS before RNDR. No sources are added.
+         *
+         * @param value whether to allow temporary CPU fallback and recovery
+         * @return this builder
+         */
+        public Builder dynamicFallback(boolean value) {
+            dynamicOverride = value;
+            return this;
+        }
+
+        /**
+         * Limits retry rounds during each uninterrupted stall. A round can include both
+         * instructions and an immediate preferred-source recheck.
+         *
+         * @param value maximum consecutive retries without progress
+         * @return this builder
+         */
+        public Builder maxRetries(int value) {
+            retries = value;
+            return this;
+        }
+
+        /**
+         * Sets the time budget for a stall, including retry and transition callbacks after
+         * detection. A callback already running is never interrupted.
+         *
+         * @param value positive retry deadline
+         * @return this builder
+         */
+        public Builder retryTimeout(Duration value) {
+            timeout = value;
+            return this;
+        }
+
+        /**
+         * Sets how the calling thread waits between attempts.
+         *
+         * @param value waiting policy
+         * @return this builder
+         */
+        public Builder retryStrategy(RetryStrategy value) {
+            strategy = value;
+            return this;
+        }
+
+        /**
+         * Enables or disables cumulative counters. Disabled generators allocate no cumulative
+         * counters and can still produce per-request reports.
+         *
+         * @param value enable statistics
+         * @return this builder
+         */
+        public Builder statistics(boolean value) {
+            stats = value;
+            return this;
+        }
+
+        /**
+         * Chooses how to check each source before selection.
+         *
+         * @param value check to perform before accepting a candidate
+         * @return this builder
+         */
+        public Builder startupCheck(StartupCheck value) {
+            startup = Objects.requireNonNull(value);
+            return this;
+        }
+
+        /**
+         * Configures when to retry a stalled instruction.
+         *
+         * @param value recovery spacing for dynamic CPU fallback
+         * @return this builder
+         */
+        public Builder recoveryPolicy(RecoveryPolicy value) {
+            recovery = Objects.requireNonNull(value);
+            return this;
+        }
+
+        /**
+         * Registers the listener for this generator.
+         *
+         * @param value synchronous listener
+         * @return this builder
+         */
+        public Builder listener(RandomListener value) {
+            callbacks = Objects.requireNonNull(value);
+            return this;
+        }
+
+        /**
+         * Returns a validated snapshot excluding callbacks.
+         *
+         * @return a validated snapshot excluding callbacks
+         */
+        public RandomConfig configuration() {
+            return new RandomConfig(
+                    order,
+                    retries,
+                    strategy,
+                    timeout,
+                    stats,
+                    startup,
+                    dynamicOverride != null ? dynamicOverride : dynamicDefault,
+                    recovery);
+        }
+
+        /**
+         * Returns a newly selected generator.
+         *
+         * @return a newly selected generator
+         * @throws SiliconRandomException if no permitted source works
+         */
+        public SiliconRandom build() {
+            return SiliconRandom.create(configuration(), callbacks);
+        }
     }
 }

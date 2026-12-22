@@ -17,6 +17,8 @@
 package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 
 import java.io.Serial;
 
@@ -31,6 +33,15 @@ public class HardwareFailureException extends RandomGenerationException {
      * @param message diagnostic description
      */
     public HardwareFailureException(Source source, String message) {
-        super(source, message);
+        super(source, FailureReason.HARDWARE_FAILURE, message);
+    }
+
+    private HardwareFailureException(Source source, Failure details) {
+        super(source, details);
+    }
+
+    @Override
+    RandomGenerationException startupCopy(Failure details) {
+        return new HardwareFailureException(source(), details);
     }
 }

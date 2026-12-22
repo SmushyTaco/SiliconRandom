@@ -19,32 +19,77 @@ package com.smushytaco.siliconrandom.platform;
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.SourceType;
 
+import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Backend readiness independent of momentary entropy supply.
  *
  * @param source mechanism
- * @param type output category
- * @param availability discovery result
  * @param backend integration layer
  * @param nativeWordSize bits per hardware read or zero for byte APIs
- * @param diagnostic reason when unavailable
+ * @param failure structured explanation when unavailable, empty on success
  */
 public record SourceInfo(
         Source source,
-        SourceType type,
-        Availability availability,
         Backend backend,
         int nativeWordSize,
-        Optional<String> diagnostic) {
+        Optional<Failure> failure) {
+    /**
+     * Creates a snapshot whose availability is derived from its failure.
+     *
+     * @throws IllegalArgumentException for an invalid native word size or a non-selection failure
+     */
+    public SourceInfo {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(backend, "backend");
+        if (source.isHardware() ? nativeWordSize <= 0 : nativeWordSize != 0)
+            throw new IllegalArgumentException("Invalid native word size for " + source);
+        Objects.requireNonNull(failure, "failure").ifPresent(Availability::forRejection);
+    }
+
+    /** {@return the output category of this source} */
+    public SourceType type() {
+        return source.type();
+    }
+
+    /** {@return the status implied by the failure, or {@link Availability#AVAILABLE} on success} */
+    public Availability availability() {
+        return failure.map(Availability::forRejection).orElse(Availability.AVAILABLE);
+    }
+
+    /** {@return the machine-readable reason, or an empty value on success} */
+    public Optional<FailureReason> failureReason() {
+        return failure.map(Failure::reason);
+    }
+
+    /** {@return the operation that failed, empty when no failure was recorded} */
+    public Optional<FailureStage> failureStage() {
+        return failure.map(Failure::stage);
+    }
+
+    /** {@return the diagnostic for display, or an empty value on success} */
+    public Optional<String> diagnostic() {
+        return failure.map(Failure::diagnostic);
+    }
+
+    /** {@return whether this snapshot describes a failure eligible for explicit CPU rediscovery} */
+    public boolean retryable() {
+        return failure.isPresent() && failure.get().retryable();
+    }
+
+    /** {@return whether the native helper failed verification} */
+    public boolean integrityFailure() {
+        return availability() == Availability.NATIVE_INTEGRITY_FAILED;
+    }
+
     /**
      * Returns true if this process can use the backend.
      *
      * @return true if this process can use the backend
      */
     public boolean available() {
-        return availability == Availability.AVAILABLE;
+        return failure.isEmpty();
     }
 
     /**

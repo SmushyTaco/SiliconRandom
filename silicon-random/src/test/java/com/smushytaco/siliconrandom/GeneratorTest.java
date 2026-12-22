@@ -18,10 +18,12 @@ package com.smushytaco.siliconrandom;
 
 import com.smushytaco.siliconrandom.config.RandomConfig;
 import com.smushytaco.siliconrandom.config.RetryStrategy;
+import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.exception.*;
 import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.listener.RandomListener;
 import com.smushytaco.siliconrandom.platform.Availability;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 import com.smushytaco.siliconrandom.report.HealthStatus;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
@@ -275,7 +277,7 @@ class GeneratorTest {
                         .retryStrategy(strategy)
                         .statistics(true)
                         .maxRetries(2)
-                        .probeOnCreation(false)
+                        .startupCheck(StartupCheck.NONE)
                         .configuration();
         var steps = new AtomicInteger();
         var observed = new AtomicInteger();
@@ -312,7 +314,7 @@ class GeneratorTest {
                         .sources(Source.RDSEED)
                         .statistics(true)
                         .maxRetries(1)
-                        .probeOnCreation(false)
+                        .startupCheck(StartupCheck.NONE)
                         .configuration();
         var rng =
                 TestSources.select(
@@ -356,13 +358,15 @@ class GeneratorTest {
                         cfg, Engine.QUIET, source -> (_, n) -> source == Source.OS ? n : 0);
         assertEquals(Source.OS, fallback.source());
         assertEquals(
-                Availability.PROBE_FAILED,
+                Availability.STARTUP_PROBE_FAILED,
                 fallback.selectionReport().attempts().getFirst().availability());
         var failure =
                 assertThrows(
                         NoAvailableSourceException.class,
                         () -> TestSources.select(cfg, Engine.QUIET, _ -> (_, _) -> 0));
         assertEquals(2, failure.getSuppressed().length);
+        assertEquals(FailureReason.RETRY_LIMIT_EXCEEDED,
+                fallback.selectionReport().attempts().getFirst().failureReason().orElseThrow());
     }
 
     @Test
@@ -371,7 +375,7 @@ class GeneratorTest {
                 SiliconRandom.builder()
                         .sources(Source.RDRAND)
                         .retryTimeout(Duration.ofNanos(1))
-                        .probeOnCreation(false)
+                        .startupCheck(StartupCheck.NONE)
                         .configuration();
         var timeout = TestSources.select(cfg, Engine.QUIET, _ -> (_, _) -> 0);
         assertThrows(GenerationTimeoutException.class, timeout::nextLong);

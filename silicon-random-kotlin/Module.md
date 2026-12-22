@@ -12,7 +12,9 @@ If a custom loader queries CPU capabilities during its own initial helper lookup
 
 For a bounded `java.math.BigInteger`, call `rng.nextBigInteger(bound)` on the generator itself. The upper bound is exclusive. Passing `BigInteger.ONE` returns zero without drawing any bytes.
 
-After repairing a temporary CPU helper I/O failure, call `SiliconRandom.capabilities().retryCpuDiscovery()` and construct a new generator to use the updated capabilities.
+After resolving a CPU helper I/O failure or an inconclusive Windows ARM64 probe, call `SiliconRandom.capabilities().retryCpuDiscovery()` and construct a new generator to use the updated capabilities.
+
+Import `com.smushytaco.siliconrandom.kotlin.*` to read `failureOrNull`, `failureStageOrNull`, `failureReasonOrNull` and `diagnosticOrNull` on a source snapshot, selection attempt or health report. Hardware misses alone leave these properties null, so also inspect the health report’s `status`. Use `retryable` only to check eligibility for explicit CPU rediscovery. Exceptions expose non-null `failure`, `failureStage` and `failureReason` properties. A `SourceException` identifies its `source`. A `NoAvailableSourceException` exposes all rejected `attempts` in order. For a failed startup sample, `failureStageOrNull` is `FailureStage.STARTUP_PROBE` and `failureReasonOrNull` gives the specific cause, such as `FailureReason.RETRY_LIMIT_EXCEEDED`.
 
 ```kotlin
 import com.smushytaco.siliconrandom.kotlin.*

@@ -17,20 +17,36 @@
 package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Availability;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 
 import java.io.Serial;
 
 /** Requested source is unavailable. */
-public class SourceUnavailableException extends SiliconRandomException {
+public class SourceUnavailableException extends SourceException {
     @Serial private static final long serialVersionUID = 1L;
 
     /**
-     * Creates a failure for the affected source.
+     * Creates a reader initialization failure for a discovered source.
      *
      * @param source source that failed
      * @param message diagnostic description
      */
     public SourceUnavailableException(Source source, String message) {
-        super(source, message);
+        this(source, new Failure(FailureStage.READER_INITIALIZATION, FailureReason.READER_INITIALIZATION_FAILED, message));
+    }
+
+    /**
+     * Preserves the details of an unavailable source.
+     *
+     * @param source affected source
+     * @param failure rejection captured by the backend
+     * @throws IllegalArgumentException if the failure is unrelated to source selection
+     */
+    public SourceUnavailableException(Source source, Failure failure) {
+        super(source, failure);
+        Availability.forRejection(failure);
     }
 }

@@ -50,7 +50,9 @@ jobs:
       - name: Test, generate documentation and stage all publications locally
         run: bash ./gradlew build preparePlatformTests publishAllPublicationsToStagingRepository
       - name: Test staged JARs with Java, Kotlin, JPMS, ServiceLoader and jlink
-        run: bash ./gradlew :silicon-random-consumers:check
+        run: |
+          bash ./gradlew :silicon-random-consumers:check :silicon-random-consumers:prepareGraalvmConsumers
+          cp -R verification/consumers/build/graalvm-consumers build/platform-tests/consumers
       - name: Prepare CI-only instruction diagnostics
         shell: bash
         run: |
@@ -96,6 +98,78 @@ jobs:
             **/build/test-results/**/TEST-*.xml
             **/build/reports/tests/**
             **/hs_err_pid*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  graalvm:
+    name: GraalVM 25 (${{ matrix.platform }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-26.04, platform: LINUX/X86_64 }
+          - { os: ubuntu-26.04-arm, platform: LINUX/AARCH64 }
+          - { os: macos-15, platform: MACOS/AARCH64 }
+          - { os: windows-2025, platform: WINDOWS/X86_64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: platform-tests
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: platform-tests
+          path: platform-tests
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm
+          java-version: '25'
+          github-token: ${{ github.token }}
+      - name: Run all packaged JUnit tests on the GraalVM JVM
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          cp='tests:consumers/tests:lib/*'
+          if [[ "$RUNNER_OS" == Windows ]]; then cp='tests;consumers/tests;lib/*'; fi
+          java "-Dsiliconrandom.test.platform=$PLATFORM" -Dconsumer.modules=consumers/modules -XX:ErrorFile=hs_err_pid%p.log \
+            --enable-native-access=ALL-UNNAMED -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+            --scan-class-path=tests --scan-class-path=consumers/tests --fail-if-no-tests --disable-ansi-colors --reports-dir=reports
+      - name: Compile and run Native Image with JFR on Linux and macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          jars=(lib/silicon-random-*.jar lib/kotlin-stdlib-*.jar lib/jspecify-*.jar)
+          cp=$(IFS=:; echo "graalvm:${jars[*]}")
+          native-image --no-fallback -Ob --enable-native-access=ALL-UNNAMED --enable-monitoring=jfr \
+            -cp "$cp" com.smushytaco.siliconrandom.NativeImageSmoke silicon-smoke
+          settings=()
+          for event in Selection Generation Transition RetryStall Failure; do
+            settings+=("+com.smushytaco.siliconrandom.$event#enabled=true")
+          done
+          jfr configure --input none --output smoke.jfc "${settings[@]}"
+          ./silicon-smoke -XX:StartFlightRecording=settings=smoke.jfc,filename=smoke.jfr,dumponexit=true
+          java -cp graalvm com.smushytaco.siliconrandom.NativeImageRecording smoke.jfr
+      - name: Compile and run Native Image on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $jars = Get-ChildItem lib/silicon-random-*.jar,lib/kotlin-stdlib-*.jar,lib/jspecify-*.jar
+          $cp = (@('graalvm') + $jars.FullName) -join ';'
+          native-image.cmd --no-fallback -Ob --enable-native-access=ALL-UNNAMED -cp "$cp" com.smushytaco.siliconrandom.NativeImageSmoke silicon-smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\silicon-smoke.exe
+      - name: Upload failed GraalVM test reports and crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-graalvm-${{ matrix.os }}-${{ github.run_attempt }}
+          path: |
+            platform-tests/reports/*.xml
+            platform-tests/**/hs_err_pid*.log
+            platform-tests/svm_err_b_*.md
           if-no-files-found: warn
           retention-days: 7
 

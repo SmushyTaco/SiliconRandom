@@ -19,6 +19,8 @@ package com.smushytaco.siliconrandom.internal.ffm;
 import com.smushytaco.siliconrandom.Hardware;
 import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.internal.ffm.NativeAccess.ProbeFailure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -32,6 +34,7 @@ import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Checks the isolated Windows ARM64 protocol and process lifetime on all supported hosts. */
 class WindowsArmProbeTest {
     @Test
     void acceptsOnlyTaggedInstructionMasks() throws IOException {
@@ -40,8 +43,27 @@ class WindowsArmProbeTest {
         assertEquals(8, WindowsArmProbe.decode(0x53520008));
         assertEquals(12, WindowsArmProbe.decode(0x5352000c));
         for (int status : new int[] {0, 1, 4, 8, 12, 0xc000001d, 0xc0000005, 0x5352000d, -1}) {
-            assertThrows(IOException.class, () -> WindowsArmProbe.decode(status));
+            var failure = assertThrows(ProbeFailure.class, () -> WindowsArmProbe.decode(status));
+            assertEquals(FailureReason.PROBE_INVALID_RESULT, NativeAccess.failureReason(failure));
         }
+    }
+
+    /** Both native failure tags must remain distinguishable from a valid zero mask. */
+    @Test
+    void rejectsIncompleteCoverageAndAffinityFailures() {
+        var coverage = assertThrows(ProbeFailure.class, () -> WindowsArmProbe.decode(0x53520001));
+        var affinity = assertThrows(ProbeFailure.class, () -> WindowsArmProbe.decode(0x53520002));
+        assertEquals(FailureReason.PROBE_COVERAGE_INCOMPLETE, NativeAccess.failureReason(coverage));
+        assertEquals(FailureReason.PROBE_AFFINITY_FAILED, NativeAccess.failureReason(affinity));
+    }
+
+    /** A missing executable simulates a failed launch after extraction. */
+    @Test
+    void launchFailureRetainsItsCause(@TempDir Path temp) {
+        var missing = temp.resolve("missing-probe.exe");
+        var failure = assertThrows(ProbeFailure.class, () -> WindowsArmProbe.run(missing));
+        assertInstanceOf(IOException.class, failure.getCause());
+        assertEquals(FailureReason.PROBE_LAUNCH_FAILED, NativeAccess.failureReason(failure));
     }
 
     @Test
@@ -57,7 +79,8 @@ class WindowsArmProbeTest {
     void timeoutTerminatesTheChild() throws Exception {
         Process child = blockedChild();
         try {
-            assertEquals(0, WindowsArmProbe.await(child, Duration.ZERO));
+            var failure = assertThrows(ProbeFailure.class, () -> WindowsArmProbe.await(child, Duration.ZERO));
+            assertEquals(FailureReason.PROBE_TIMEOUT, NativeAccess.failureReason(failure));
             assertTrue(child.waitFor(Duration.ofSeconds(5)));
         } finally {
             child.destroyForcibly();
@@ -69,9 +92,12 @@ class WindowsArmProbeTest {
     void interruptTerminatesTheChildAndPreservesCancellation() throws Exception {
         Process child = blockedChild();
         try {
+            var timeout = Duration.ofSeconds(10);
             Thread.currentThread().interrupt();
-            assertEquals(0, WindowsArmProbe.await(child, Duration.ofSeconds(10)));
+            var failure = assertThrows(ProbeFailure.class, () -> WindowsArmProbe.await(child, timeout));
             assertTrue(Thread.interrupted());
+            assertEquals(FailureReason.PROBE_INTERRUPTED, NativeAccess.failureReason(failure));
+            assertInstanceOf(InterruptedException.class, failure.getCause());
             assertTrue(child.waitFor(Duration.ofSeconds(5)));
         } finally {
             Thread.interrupted();

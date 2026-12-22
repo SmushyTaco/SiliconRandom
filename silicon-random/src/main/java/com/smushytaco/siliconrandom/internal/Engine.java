@@ -23,9 +23,10 @@ import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.exception.*;
 import com.smushytaco.siliconrandom.internal.jfr.Events;
 import com.smushytaco.siliconrandom.listener.RandomListener;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 import com.smushytaco.siliconrandom.report.GenerationReport;
 import com.smushytaco.siliconrandom.report.HealthReport;
-import com.smushytaco.siliconrandom.report.HealthStatus;
 import com.smushytaco.siliconrandom.report.RandomStatistics;
 import org.jspecify.annotations.Nullable;
 
@@ -244,6 +245,14 @@ public final class Engine {
 
     static void checkStartup(Source source, Reader reader, RandomConfig config) {
         if (config.startupCheck() == StartupCheck.NONE) return;
+        try {
+            sampleStartup(source, reader, config);
+        } catch (RandomGenerationException error) {
+            throw StartupFailures.from(error);
+        }
+    }
+
+    private static void sampleStartup(Source source, Reader reader, RandomConfig config) {
         // Startup draws never contribute to the selected generator's statistics.
         var engine = new Engine(source, reader, config, QUIET, null, System::nanoTime, null);
         long previous = engine.word(false);
@@ -621,7 +630,7 @@ public final class Engine {
         long start = System.nanoTime();
         int success = 0;
         int failed = 0;
-        Optional<String> reason = Optional.empty();
+        Optional<Failure> reason = Optional.empty();
         // Borrow the scalar slot only on platform threads. Nested probes need their own word.
         boolean jdk = reader instanceof JdkReader;
         var slot = jdk ? JDK_WORD : WORD;
@@ -634,28 +643,21 @@ public final class Engine {
             else out = MemorySegment.ofArray(new byte[Long.BYTES]);
             try {
                 for (int i = 0; i < 16; i++) {
-                    try {
-                        if (read(source, reader, out, 8) == 8) success++;
-                        else failed++;
-                    } catch (RandomGenerationException failure) {
-                        failed++;
-                        reason = Optional.of(failure.toString());
-                        break;
-                    }
+                    if (read(source, reader, out, 8) == 8) success++;
+                    else failed++;
                 }
             } finally {
                 out.fill((byte) 0);
             }
+        } catch (RandomGenerationException error) {
+            failed++;
+            reason = Optional.of(new Failure(FailureStage.HEALTH_PROBE,
+                    error.failureReason(), error.failure().diagnostic()));
         } finally {
             if (cached != null) slot.set(cached);
         }
-        HealthStatus state =
-                reason.isPresent() || success == 0
-                        ? HealthStatus.FAILED
-                        : failed > 0 ? HealthStatus.DEGRADED : HealthStatus.HEALTHY;
         return new HealthReport(
                 source,
-                state,
                 Instant.now(),
                 success,
                 failed,

@@ -67,9 +67,8 @@ class ConfigurationReuseTest {
     }
 
     private static RandomConfig withSources(List<Source> sources) {
-        var defaults = RandomConfig.defaults();
-        return new RandomConfig(sources, defaults.maxRetries(), defaults.retryStrategy(),
-                defaults.retryTimeout(), false, false);
+        return RandomConfig.defaults().toBuilder().sources(sources)
+                .startupCheck(StartupCheck.NONE).configuration();
     }
 
     @Test
@@ -194,5 +193,23 @@ class ConfigurationReuseTest {
         assertEquals(Source.RDSEED, second.activeSource());
         assertEquals(0, second.statistics().generationRequests());
         assertEquals(0, second.statistics().fallbackEvents());
+    }
+
+    /** All check modes round-trip without a lossy boolean conversion or retained listener. */
+    @Test
+    void startupPoliciesRemainImmutableValues() {
+        var original = RandomConfig.defaults();
+        assertEquals(StartupCheck.BASIC, original.startupCheck());
+        var builder = original.toBuilder();
+        for (var check : StartupCheck.values()) {
+            var policy = builder.startupCheck(check).configuration();
+            var copy = policy.toBuilder().configuration();
+            assertEquals(check, policy.startupCheck());
+            assertEquals(policy, copy);
+            assertEquals(policy.hashCode(), copy.hashCode());
+            assertEquals(original.equals(policy), check == StartupCheck.BASIC);
+        }
+        assertEquals(StartupCheck.BASIC, original.startupCheck());
+        assertEquals(0, RandomConfig.class.getConstructors().length);
     }
 }

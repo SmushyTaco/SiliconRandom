@@ -18,6 +18,7 @@ package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.platform.Availability;
+import com.smushytaco.siliconrandom.platform.Failure;
 
 import java.io.Serial;
 
@@ -36,9 +37,9 @@ public class NativeLibraryLoadException extends NativeBackendException {
      * Creates a failure for the affected source.
      *
      * @param source source that failed
-     * @param message diagnostic description
+     * @param failure reason and diagnostic from native discovery
      */
-    public NativeLibraryLoadException(Source source, String message) {
-        super(source, message);
+    public NativeLibraryLoadException(Source source, Failure failure) {
+        super(source, failure);
     }
 }

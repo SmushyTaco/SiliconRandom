@@ -17,6 +17,8 @@
 package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 
 import java.io.Serial;
 
@@ -31,6 +33,15 @@ public class GenerationTimeoutException extends RandomGenerationException {
      * @param message diagnostic description
      */
     public GenerationTimeoutException(Source source, String message) {
-        super(source, message);
+        super(source, FailureReason.GENERATION_TIMEOUT, message);
+    }
+
+    private GenerationTimeoutException(Source source, Failure details) {
+        super(source, details);
+    }
+
+    @Override
+    RandomGenerationException startupCopy(Failure details) {
+        return new GenerationTimeoutException(source(), details);
     }
 }

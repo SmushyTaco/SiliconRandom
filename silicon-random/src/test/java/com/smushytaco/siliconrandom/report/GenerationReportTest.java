@@ -26,6 +26,7 @@ import com.smushytaco.siliconrandom.exception.StartupCheckException;
 import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.internal.Reader;
 import com.smushytaco.siliconrandom.platform.Availability;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.MemorySegment;
@@ -97,7 +98,7 @@ class GenerationReportTest {
         var second = new AtomicInteger();
         var rng =
                 TestSources.select(
-                        SiliconRandom.builder().probeOnCreation(false).configuration(),
+                        SiliconRandom.builder().startupCheck(StartupCheck.NONE).configuration(),
                         Engine.QUIET,
                         s ->
                                 (out, n) -> {
@@ -152,7 +153,7 @@ class GenerationReportTest {
         var config =
                 SiliconRandom.builder()
                         .recoveryPolicy(policy)
-                        .probeOnCreation(false)
+                        .startupCheck(StartupCheck.NONE)
                         .configuration();
         assertEquals(config, config.toBuilder().configuration());
         var sizes = new java.util.ArrayList<Integer>();
@@ -206,7 +207,7 @@ class GenerationReportTest {
         assertEquals(16, calls.get());
         assertEquals(0, rng.statistics().generationRequests());
         assertTrue(rng.sourcesUsed().isEmpty());
-        var basic = config.toBuilder().probeOnCreation(true).configuration();
+        var basic = config.toBuilder().startupCheck(StartupCheck.BASIC).configuration();
         assertEquals(StartupCheck.BASIC, basic.startupCheck());
         assertEquals(0, TestSources.select(basic, Engine.QUIET, _ -> stuck).nextLong());
         var checked =
@@ -220,8 +221,10 @@ class GenerationReportTest {
         assertEquals(Source.RDRAND, backup.preferredSource());
         assertTrue(backup.usedFallback());
         assertEquals(
-                Availability.PROBE_FAILED,
+                Availability.STARTUP_PROBE_FAILED,
                 backup.selectionReport().attempts().getFirst().availability());
+        assertEquals(FailureReason.STARTUP_CHECK_FAILED,
+                backup.selectionReport().attempts().getFirst().failureReason().orElseThrow());
         calls.set(0);
         var primary =
                 TestSources.select(

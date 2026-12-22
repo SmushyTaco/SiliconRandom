@@ -16,7 +16,12 @@
 
 package com.smushytaco.siliconrandom.platform;
 
-/** Result of capability discovery or an individual selection attempt. */
+/**
+ * Coarse status for discovery or a single selection attempt. Use
+ * {@link SourceInfo#failureReason()} or
+ * {@link com.smushytaco.siliconrandom.report.SelectionAttempt#failureReason()}
+ * to distinguish failures within a category.
+ */
 public enum Availability {
     /** Backend ready. */
     AVAILABLE,
@@ -32,10 +37,40 @@ public enum Availability {
     NATIVE_LIBRARY_MISSING,
     /** The CPU helper failed archive decoding, size verification or SHA-256 verification. */
     NATIVE_INTEGRITY_FAILED,
-    /** Discovery, reader initialization or a probe failed. */
-    PROBE_FAILED,
+    /** Discovery could not establish whether a backend is usable. */
+    DISCOVERY_FAILED,
+    /** A discovered backend could not open an individual reader. */
+    READER_INITIALIZATION_FAILED,
+    /** A reader opened but failed its startup sampling. */
+    STARTUP_PROBE_FAILED,
     /** No result yet, including a recursive query during initial CPU discovery. */
     UNKNOWN,
     /** An I/O failure prevented reading or staging the CPU helper. */
-    NATIVE_IO_FAILED
+    NATIVE_IO_FAILED;
+
+    /**
+     * Classifies a source rejection during discovery or selection.
+     *
+     * @param failure rejection for an individual candidate
+     * @return status for this stage and reason
+     * @throws IllegalArgumentException for runtime, health or aggregate failures
+     */
+    public static Availability forRejection(Failure failure) {
+        return switch (failure.stage()) {
+            case READER_INITIALIZATION -> READER_INITIALIZATION_FAILED;
+            case STARTUP_PROBE -> STARTUP_PROBE_FAILED;
+            case DISCOVERY -> switch (failure.reason()) {
+                case UNSUPPORTED_ARCHITECTURE -> UNSUPPORTED_ARCHITECTURE;
+                case UNSUPPORTED_CPU -> UNSUPPORTED_CPU;
+                case UNSUPPORTED_OS -> UNSUPPORTED_OS;
+                case NATIVE_ACCESS_DISABLED -> NATIVE_ACCESS_DISABLED;
+                case NATIVE_LIBRARY_MISSING, NATIVE_LINK_FAILED -> NATIVE_LIBRARY_MISSING;
+                case NATIVE_IO_FAILED -> NATIVE_IO_FAILED;
+                case DISCOVERY_IN_PROGRESS -> UNKNOWN;
+                default -> failure.integrityFailure() ? NATIVE_INTEGRITY_FAILED : DISCOVERY_FAILED;
+            };
+            case GENERATION, HEALTH_PROBE, SELECTION ->
+                    throw new IllegalArgumentException("Not a source rejection: " + failure.stage());
+        };
+    }
 }

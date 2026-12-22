@@ -19,6 +19,7 @@ package com.smushytaco.siliconrandom;
 import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.internal.Reader;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 import com.smushytaco.siliconrandom.report.GenerationReport;
 import com.smushytaco.siliconrandom.report.HealthStatus;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,7 @@ class ProbeAndDestinationTest {
             assertEquals(failureAt - 1, result.successfulReads());
             assertEquals(1, result.failedReads());
             assertTrue(result.diagnostic().isPresent());
+            assertEquals(FailureStage.HEALTH_PROBE, result.failure().orElseThrow().stage());
             assertEquals(before, rng.statistics());
         }
     }
@@ -100,6 +102,8 @@ class ProbeAndDestinationTest {
         assertEquals(16 - misses, result.successfulReads());
         assertEquals(misses, result.failedReads());
         assertTrue(result.diagnostic().isEmpty());
+        assertTrue(result.failure().isEmpty());
+        assertTrue(result.failureReason().isEmpty());
         assertEquals(Source.RDSEED, rng.activeSource());
         assertEquals(before, rng.statistics());
     }

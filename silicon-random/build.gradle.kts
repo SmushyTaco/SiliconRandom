@@ -21,6 +21,18 @@ plugins {
     signing
 }
 
+// Isolate cross-module smoke checks from the core's runtime and ordinary test dependencies.
+val graalvmTest = sourceSets.create("graalvmTest")
+dependencies {
+    add(graalvmTest.implementationConfigurationName, project(":silicon-random-jca"))
+    add(graalvmTest.implementationConfigurationName, project(":silicon-random-kotlin"))
+    add(graalvmTest.compileOnlyConfigurationName, libs.jspecify)
+}
+tasks.check { dependsOn(graalvmTest.classesTaskName) }
+rootProject.tasks.named<Sync>("preparePlatformTests") {
+    from(graalvmTest.output) { into("graalvm") }
+}
+
 val nativeBuild = project(":silicon-random-native").layout.buildDirectory
 val digests = files(nativeBuild.dir("generated/sources/digests"))
     .builtBy(":silicon-random-native:generateNativeDigests")

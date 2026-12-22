@@ -53,6 +53,15 @@ dependencies {
     testRuntimeOnly(libs.junit.launcher)
 }
 
+// Use exactly the staged module path tested below, without putting JUnit on the module path.
+tasks.register<Sync>("prepareGraalvmConsumers") {
+    group = "verification"
+    description = "Package the JPMS consumer tests and staged modules for the GraalVM JVM matrix."
+    into(layout.buildDirectory.dir("graalvm-consumers"))
+    from(sourceSets.test.get().output) { into("tests") }
+    from(configurations.runtimeClasspath) { into("modules") }
+}
+
 tasks.test {
     useJUnitPlatform()
     val modules = files(configurations.runtimeClasspath)

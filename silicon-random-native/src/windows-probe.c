@@ -58,10 +58,10 @@ __declspec(noinline) static int supported(int source) {
 
 static int sample(group_id group, dword index) {
     group_affinity affinity = {1ULL << index, group, {0}};
-    if (!SetThreadGroupAffinity(GetCurrentThread(), &affinity, 0)) return 0;
+    if (!SetThreadGroupAffinity(GetCurrentThread(), &affinity, 0)) return AFFINITY_FAILED;
     processor_number current;
     GetCurrentProcessorNumberEx(&current);
-    if (current.group != group || current.number != index) return 0;
+    if (current.group != group || current.number != index) return AFFINITY_FAILED;
     int mask = supported(8);
     return mask | supported(4);
 }
@@ -69,7 +69,7 @@ static int sample(group_id group, dword index) {
 // Only an exact tagged result is accepted by WindowsArmProbe. Never return random bytes.
 void probe(void) {
     SetErrorMode(0x0001 | 0x0002); // Fail critical errors and suppress crash dialogs.
-    int mask = common_features(GetActiveProcessorGroupCount(), GetMaximumProcessorCount(0xffff),
-                               GetActiveProcessorCount, sample);
-    ExitProcess(0x53520000U | mask);
+    int result = common_features(GetActiveProcessorGroupCount(), GetMaximumProcessorCount(0xffff),
+                                 GetActiveProcessorCount, sample);
+    ExitProcess(0x53520000U | result);
 }

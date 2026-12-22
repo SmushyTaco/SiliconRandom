@@ -16,28 +16,46 @@
 
 package com.smushytaco.siliconrandom.exception;
 
-import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 
 import java.io.Serial;
 
 /** Base failure in source selection or byte generation. */
 public abstract class SiliconRandomException extends RuntimeException {
-    @Serial private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 2L;
 
-    /** Mechanism that reported the failure. */
-    private final Source source;
+    /** Immutable details captured at the failure site. */
+    private final Failure failure;
 
-    SiliconRandomException(Source source, String message) {
-        super(message);
-        this.source = source;
+    SiliconRandomException(Failure failure) {
+        super(failure.diagnostic());
+        this.failure = failure;
     }
 
-    /**
-     * Returns the affected source.
-     *
-     * @return affected source
-     */
-    public Source source() {
-        return source;
+    /** {@return the structured failure captured when this exception was created} */
+    public Failure failure() {
+        return failure;
+    }
+
+    /** {@return the operation during which this failure arose} */
+    public FailureStage failureStage() {
+        return failure.stage();
+    }
+
+    /** {@return the machine-readable cause of the failure} */
+    public FailureReason failureReason() {
+        return failure.reason();
+    }
+
+    /** {@return whether this reason permits explicit CPU rediscovery} */
+    public boolean retryable() {
+        return failure.retryable();
+    }
+
+    /** {@return whether native helper verification failed} */
+    public boolean integrityFailure() {
+        return failure.integrityFailure();
     }
 }

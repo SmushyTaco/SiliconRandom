@@ -20,9 +20,7 @@ import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.internal.ffm.PortableFallbackTest;
 import com.smushytaco.siliconrandom.listener.RandomListener;
-import com.smushytaco.siliconrandom.platform.Architecture;
-import com.smushytaco.siliconrandom.platform.Availability;
-import com.smushytaco.siliconrandom.platform.SourceInfo;
+import com.smushytaco.siliconrandom.platform.*;
 import com.smushytaco.siliconrandom.report.SelectionAttempt;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
@@ -73,7 +71,9 @@ class SelectionFailureTest {
                 SiliconRandom.require(Source.JDK);
                 throw new AssertionError("Strict selection ignored the missing provider");
             } catch (SourceUnavailableException expected) {
-                if (expected.source() != Source.JDK) throw expected;
+                if (expected.source() != Source.JDK
+                        || expected.failureReason() != FailureReason.READER_INITIALIZATION_FAILED
+                        || expected.retryable()) throw expected;
             }
         }
     }
@@ -108,14 +108,18 @@ class SelectionFailureTest {
             var source = wrong.get(i);
             var rejected = notices.get(i);
             assertEquals(Availability.UNSUPPORTED_ARCHITECTURE, rejected.availability());
-            assertEquals(source + ": " + source.info().diagnostic().orElseThrow(),
-                    rejected.diagnostic().orElseThrow());
-            assertEquals(new SelectionAttempt(source, rejected.availability(), rejected.diagnostic()),
+            assertEquals(source.info(), rejected);
+            assertEquals(FailureReason.UNSUPPORTED_ARCHITECTURE, rejected.failureReason().orElseThrow());
+            assertFalse(rejected.retryable());
+            assertEquals(new SelectionAttempt(source, rejected.failure()),
                     attempts.get(i));
             assertFalse(SiliconRandom.availableSources().contains(source));
             assertFalse(SiliconRandom.capabilities().hardwareSources().contains(source));
         }
         assertEquals(Availability.AVAILABLE, attempts.getLast().availability());
+        assertTrue(attempts.getLast().available());
+        assertTrue(attempts.getLast().failure().isEmpty());
+        assertTrue(attempts.getLast().diagnostic().isEmpty());
         rng.nextLong();
     }
 
@@ -126,6 +130,14 @@ class SelectionFailureTest {
         var first = assertThrows(NoAvailableSourceException.class, () -> SiliconRandom.create(config));
         var second = assertThrows(NoAvailableSourceException.class, () -> SiliconRandom.create(config));
         assertEquals(wrong.size(), first.getSuppressed().length);
+        assertEquals(FailureStage.SELECTION, first.failureStage());
+        assertEquals(FailureReason.NO_AVAILABLE_SOURCE, first.failureReason());
+        assertEquals(SiliconRandomException.class, NoAvailableSourceException.class.getSuperclass());
+        var attempts = first.attempts();
+        assertEquals(wrong, attempts.stream().map(SelectionAttempt::source).toList());
+        assertThrows(UnsupportedOperationException.class, attempts::clear);
+        first.addSuppressed(new IllegalStateException("unrelated"));
+        assertEquals(attempts, first.attempts());
         for (int i = 0; i < wrong.size(); i++) {
             var source = wrong.get(i);
             var pinned = assertThrows(UnsupportedArchitectureException.class,
@@ -133,6 +145,8 @@ class SelectionFailureTest {
             var failure = assertInstanceOf(UnsupportedArchitectureException.class, first.getSuppressed()[i]);
             assertEquals(source, failure.source());
             assertEquals(pinned.getMessage(), failure.getMessage());
+            assertEquals(failure.failure(), attempts.get(i).failure().orElseThrow());
+            assertEquals(FailureStage.DISCOVERY, failure.failureStage());
             assertNotSame(failure, second.getSuppressed()[i]);
             assertNotSame(failure, pinned);
         }

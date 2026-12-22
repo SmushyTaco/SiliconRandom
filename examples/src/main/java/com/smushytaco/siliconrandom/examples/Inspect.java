@@ -28,8 +28,9 @@ import org.slf4j.LoggerFactory;
 final class Inspect {
     private static final Logger LOGGER = LoggerFactory.getLogger(Inspect.class);
 
-    /** Runs one bounded draw.
-     */
+    private Inspect() {}
+
+    /** Runs one bounded draw. */
     static void main() {
         var generator = SiliconRandom.builder()
                 .sources(Source.RDSEED, Source.RNDRRS, Source.OS, Source.JDK)

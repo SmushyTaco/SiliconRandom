@@ -18,6 +18,7 @@ package com.smushytaco.siliconrandom.report;
 
 import com.smushytaco.siliconrandom.Source;
 
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -25,13 +26,31 @@ import java.util.List;
  * Runtime transitions and later discovery retries do not change it.
  *
  * @param attempts candidates tried in order
- * @param selectedSource successful candidate
- * @param usedFallback whether an earlier candidate failed
  */
-public record SelectionReport(
-        List<SelectionAttempt> attempts, Source selectedSource, boolean usedFallback) {
-    /** Snapshots the candidate history. */
+public record SelectionReport(List<SelectionAttempt> attempts) {
+    /**
+     * Snapshots the candidate history.
+     *
+     * @throws IllegalArgumentException unless candidates are unique and only the last succeeded
+     */
     public SelectionReport {
         attempts = List.copyOf(attempts);
+        if (attempts.isEmpty()) throw new IllegalArgumentException("Missing selected source");
+        var seen = EnumSet.noneOf(Source.class);
+        for (int i = 0; i < attempts.size(); i++) {
+            var attempt = attempts.get(i);
+            if (!seen.add(attempt.source()) || attempt.available() != (i == attempts.size() - 1))
+                throw new IllegalArgumentException("Invalid selection history");
+        }
+    }
+
+    /** {@return the candidate that passed selection} */
+    public Source selectedSource() {
+        return attempts.getLast().source();
+    }
+
+    /** {@return whether an earlier candidate failed during selection} */
+    public boolean usedFallback() {
+        return attempts.size() > 1;
     }
 }

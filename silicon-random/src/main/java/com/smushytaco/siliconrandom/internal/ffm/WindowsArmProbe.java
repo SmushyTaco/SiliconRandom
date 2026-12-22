@@ -16,6 +16,10 @@
 
 package com.smushytaco.siliconrandom.internal.ffm;
 
+import com.smushytaco.siliconrandom.internal.ffm.NativeAccess.ProbeFailure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
+
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -27,52 +31,69 @@ final class WindowsArmProbe {
     private WindowsArmProbe() {}
 
     /**
-     * Returns the common instruction mask, or zero when the probe cannot establish support.
+     * Returns a verified common instruction mask. Only a completed negative probe returns zero.
      * Image validation and extraction errors retain the normal native discovery diagnostics.
      */
     static int detect() throws IOException {
         var image = NativeDigests.IMAGES.get("windows-aarch64-probe");
-        if (image == null) return 0;
+        if (image == null) throw new FileNotFoundException("Missing Windows ARM64 probe");
         byte[] bytes = image.load();
         Path executable = NativeFiles.extractProbe(NativeFiles.temporaryRoot(), bytes);
         try {
             return run(executable);
-        } catch (IOException | SecurityException _) {
-            // A policy may allow loading DLLs but prohibit spawning an executable.
-            return 0;
         } finally {
             NativeFiles.removeExtracted(executable);
         }
     }
 
     /** Runs only the verified executable, with no shell, inherited application settings or output. */
-    static int run(Path executable) throws IOException {
+    static int run(Path executable) throws ProbeFailure {
+        Process child;
+        try {
+            child = start(executable);
+        } catch (IOException | SecurityException failure) {
+            throw new ProbeFailure(FailureReason.PROBE_LAUNCH_FAILED,
+                    "Cannot launch Windows ARM64 probe: " + failure.getMessage(), failure);
+        }
+        return await(child, TIMEOUT);
+    }
+
+    /** Starts a probe from its private directory with an empty environment. */
+    private static Process start(Path executable) throws IOException {
         var builder = new ProcessBuilder(executable.toString())
                 .directory(executable.getParent().toFile())
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD);
         builder.environment().clear();
-        return await(builder.start(), TIMEOUT);
+        return builder.start();
     }
 
     /** Bounds the discovery delay and preserves cancellation of the calling thread. */
-    static int await(Process child, Duration timeout) throws IOException {
+    static int await(Process child, Duration timeout) throws ProbeFailure {
         try {
-            if (!child.waitFor(timeout)) return 0;
+            if (!child.waitFor(timeout))
+                throw new ProbeFailure(FailureReason.PROBE_TIMEOUT,
+                        "Windows ARM64 probe timed out after " + timeout);
             return decode(child.exitValue());
-        } catch (InterruptedException _) {
+        } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return 0;
+            throw new ProbeFailure(FailureReason.PROBE_INTERRUPTED,
+                    "Windows ARM64 probe interrupted", interrupted);
         } finally {
             if (child.isAlive()) child.destroyForcibly();
         }
     }
 
-    /** Accepts only the four tagged results emitted by windows-probe.c, never raw exit codes. */
-    static int decode(int status) throws IOException {
+    /** Only four tagged masks establish support. Coverage errors and raw exit codes fail closed. */
+    static int decode(int status) throws ProbeFailure {
         return switch (status) {
             case 0x53520000, 0x53520004, 0x53520008, 0x5352000c -> status & 12;
-            default -> throw new IOException("Invalid Windows ARM64 probe exit status: " + status);
+            case 0x53520001 -> throw new ProbeFailure(FailureReason.PROBE_COVERAGE_INCOMPLETE,
+                    "Incomplete or unstable Windows ARM64 processor coverage");
+            case 0x53520002 -> throw new ProbeFailure(FailureReason.PROBE_AFFINITY_FAILED,
+                    "Could not verify Windows ARM64 processor affinity");
+            default -> throw new ProbeFailure(FailureReason.PROBE_INVALID_RESULT,
+                    "Invalid Windows ARM64 probe exit status: 0x" + Integer.toHexString(status));
         };
     }
 }

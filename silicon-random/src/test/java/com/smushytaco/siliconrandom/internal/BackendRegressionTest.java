@@ -741,7 +741,7 @@ class BackendRegressionTest {
         assertEquals(Source.RNDRRS, rng.source());
         assertFalse(rng.usedFallback());
         assertEquals(Source.RNDR, seen.get().source());
-        assertEquals(Availability.PROBE_FAILED, seen.get().availability());
+        assertEquals(Availability.STARTUP_PROBE_FAILED, seen.get().availability());
         assertTrue(seen.get().diagnostic().isPresent());
         assertThrows(RetryLimitExceededException.class, rng::nextLong);
         assertEquals(4, fallback.get());

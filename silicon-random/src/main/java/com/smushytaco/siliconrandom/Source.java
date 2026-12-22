@@ -76,7 +76,9 @@ public enum Source {
     }
 
     /**
-     * Returns immutable discovery details.
+     * Returns immutable discovery details. Use {@link SourceInfo#failureReason()} to
+     * inspect a rejection without parsing text, and {@link SourceInfo#retryable()} to check
+     * eligibility for explicit CPU rediscovery.
      *
      * @return immutable discovery details
      */

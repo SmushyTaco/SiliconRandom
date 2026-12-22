@@ -22,7 +22,6 @@ import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.exception.*;
 import com.smushytaco.siliconrandom.internal.jfr.Events;
 import com.smushytaco.siliconrandom.listener.RandomListener;
-import com.smushytaco.siliconrandom.platform.Availability;
 import com.smushytaco.siliconrandom.platform.Backend;
 import com.smushytaco.siliconrandom.platform.SourceInfo;
 import com.smushytaco.siliconrandom.report.SelectionAttempt;
@@ -59,8 +58,8 @@ public final class SourceSelector {
     private static Map<Source, SelectionReport> firstChoices() {
         var reports = new EnumMap<Source, SelectionReport>(Source.class);
         for (Source source : Source.values()) {
-            var success = new SelectionAttempt(source, Availability.AVAILABLE, Optional.empty());
-            reports.put(source, new SelectionReport(List.of(success), source, false));
+            var success = new SelectionAttempt(source, Optional.empty());
+            reports.put(source, new SelectionReport(List.of(success)));
         }
         return Collections.unmodifiableMap(reports);
     }
@@ -71,20 +70,12 @@ public final class SourceSelector {
     }
 
     /** Describes a backend that was discovered but could not start. */
-    static SourceInfo rejection(Source source, SiliconRandomException error) {
-        Availability status =
-                error instanceof RandomGenerationException
-                        ? Availability.PROBE_FAILED
-                        : source.info().availability();
-        // Discovery can succeed even when creation of an individual reader later fails.
-        if (status == Availability.AVAILABLE) status = Availability.PROBE_FAILED;
+    static SourceInfo rejection(Source source, SourceException error) {
         return new SourceInfo(
                 source,
-                source.type(),
-                status,
                 source == Source.JDK ? Backend.JCA : Backend.FFM,
                 source.isHardware() ? 64 : 0,
-                Optional.ofNullable(error.getMessage()));
+                Optional.of(error.failure()));
     }
 
     /**
@@ -104,7 +95,7 @@ public final class SourceSelector {
             Function<Source, Supplier<Reader>> factories,
             Factory<T> factoryForResult) {
         var attempts = new ArrayList<SelectionAttempt>();
-        var failures = new ArrayList<Supplier<SiliconRandomException>>();
+        var failures = new ArrayList<Supplier<SourceException>>();
         Map<Source, Reader> stalled = Map.of();
         for (Source source : config.sources()) {
             var factory = factories.apply(source);
@@ -117,7 +108,7 @@ public final class SourceSelector {
             Reader reader;
             try {
                 reader = factory.get();
-                if (config.probeOnCreation()) {
+                if (config.startupCheck() != StartupCheck.NONE) {
                     try {
                         Engine.checkStartup(source, reader, config);
                     } catch (RetryLimitExceededException | GenerationTimeoutException exhausted) {
@@ -132,17 +123,17 @@ public final class SourceSelector {
                 }
             } catch (HardwareFailureException fault) {
                 throw fault;
-            } catch (SiliconRandomException e) {
+            } catch (SourceException e) {
                 failures.add(() -> e);
                 var info = rejection(source, e);
-                attempts.add(new SelectionAttempt(source, info.availability(), info.diagnostic()));
+                attempts.add(new SelectionAttempt(source, info.failure()));
                 listener.onSourceUnavailable(info);
                 continue;
             }
             var report = firstChoice(source);
             if (!attempts.isEmpty()) {
                 attempts.add(report.attempts().getFirst());
-                report = new SelectionReport(attempts, source, true);
+                report = new SelectionReport(attempts);
             }
             var pair = HardwarePair.resolve(config, source, reader, factories, stalled, listener);
             Events.selection(source, report.usedFallback());
@@ -153,10 +144,6 @@ public final class SourceSelector {
                     new Engine(source, reader, config, listener, pair));
         }
         if (failures.size() == 1) throw failures.getFirst().get();
-        var error =
-                new NoAvailableSourceException(
-                        config.sources().getLast(), "No source available: " + attempts);
-        failures.forEach(failure -> error.addSuppressed(failure.get()));
-        throw error;
+        throw new NoAvailableSourceException(failures.stream().map(Supplier::get).toList());
     }
 }

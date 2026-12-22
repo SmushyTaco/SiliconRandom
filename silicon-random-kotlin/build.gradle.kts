@@ -43,3 +43,9 @@ tasks.compileJava {
         listOf("--patch-module", "com.smushytaco.siliconrandom.kotlin=" + classes.get().asFile.absolutePath)
     })
 }
+
+// The sole Java source is the JPMS descriptor. The published javadoc JAR uses Dokka.
+tasks.javadoc {
+    dependsOn(tasks.dokkaGenerateHtml)
+    enabled = false
+}

@@ -53,7 +53,7 @@ public final class SiliconRandomProvider extends Provider {
 
     /** Constructs a provider without changing the global provider order. */
     public SiliconRandomProvider() {
-        super(NAME, "1.0", "JDK DRBG with supplemental SiliconRandom input");
+        super(NAME, "2.0.0", "JDK DRBG with supplemental SiliconRandom input");
         putService(
                 new Service(
                         this, "SecureRandom", ALGORITHM, Spi.class.getName(), List.of(), Map.of()) {

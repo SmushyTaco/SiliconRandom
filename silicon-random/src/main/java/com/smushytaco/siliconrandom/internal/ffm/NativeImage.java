@@ -16,6 +16,8 @@
 
 package com.smushytaco.siliconrandom.internal.ffm;
 
+import com.smushytaco.siliconrandom.platform.FailureReason;
+
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,8 +41,11 @@ record NativeImage(String path, int size, String sha256) {
     static final class IntegrityFailure extends IOException {
         @Serial private static final long serialVersionUID = 1L;
 
-        IntegrityFailure(String message) {
+        final FailureReason reason;
+
+        IntegrityFailure(FailureReason reason, String message) {
             super(message);
+            this.reason = reason;
         }
     }
 
@@ -56,13 +61,16 @@ record NativeImage(String path, int size, String sha256) {
     byte[] verify(InputStream stream) throws IOException {
         byte[] bytes = new byte[size];
         if (stream.readNBytes(bytes, 0, size) != size || stream.read() != -1)
-            throw new IntegrityFailure("CPU helper size mismatch: " + path);
+            throw new IntegrityFailure(FailureReason.NATIVE_SIZE_MISMATCH,
+                    "CPU helper size mismatch: " + path);
         try {
             byte[] actual = MessageDigest.getInstance("SHA-256").digest(bytes);
             if (!MessageDigest.isEqual(HexFormat.of().parseHex(sha256), actual))
-                throw new IntegrityFailure("CPU helper SHA-256 mismatch: " + path);
+                throw new IntegrityFailure(FailureReason.NATIVE_DIGEST_MISMATCH,
+                    "CPU helper SHA-256 mismatch: " + path);
         } catch (NoSuchAlgorithmException unavailable) {
-            var failure = new IntegrityFailure("SHA-256 unavailable for CPU helper: " + path);
+            var failure = new IntegrityFailure(FailureReason.NATIVE_DIGEST_UNAVAILABLE,
+                    "SHA-256 unavailable for CPU helper: " + path);
             failure.initCause(unavailable);
             throw failure;
         }

@@ -81,7 +81,12 @@ final class JavaApi {
                 .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
     }
 
-    /** Compares compiled JARs with the reviewed baselines or deliberately updates them. */
+    /**
+     * Compares compiled JARs with the reviewed baselines or deliberately updates them.
+     *
+     * @param args check or update mode followed by library JAR paths
+     * @throws Exception if API inspection or baseline processing fails
+     */
     static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         boolean update = args[0].equals("update");

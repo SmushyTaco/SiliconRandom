@@ -53,11 +53,12 @@ public final class Capabilities {
     private Capabilities() {}
 
     /**
-     * Retries CPU helper discovery after a cached {@link Availability#NATIVE_IO_FAILED} result.
-     * Call this after repairing a temporary storage or resource I/O problem. An unset, blank or
-     * invalid {@code java.io.tmpdir} is an I/O failure. Each retry reads the property again.
-     * The retry repeats verification, extraction, linking and feature detection. It does not initiate first
-     * discovery, replace a loaded helper or retry integrity, platform or access failures.
+     * Retries CPU discovery after a cached {@link Availability#NATIVE_IO_FAILED} result or
+     * an inconclusive Windows ARM64 instruction probe ({@link Availability#DISCOVERY_FAILED}).
+     * Call this after correcting the underlying I/O, process or processor coverage problem.
+     * Each attempt rereads {@code java.io.tmpdir} and repeats verification, extraction, linking
+     * and feature detection. It cannot initiate first discovery, replace a loaded helper or
+     * retry integrity failures, denied native access or confirmed unsupported instructions.
      *
      * <p>Only one retry runs at a time. Until its result is published, readers can still see the
      * previous diagnostics. Existing generators retain their selected readers and reports. Create

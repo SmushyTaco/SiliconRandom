@@ -44,7 +44,8 @@ class InstructionDiagnosticTest {
         "RNDR,   64, AVAILABLE,       40, No,         Review",
         "RNDRRS, 42, UNSUPPORTED_CPU, 41, Unknown,    Review",
         "RDRAND, 67, AVAILABLE,        0, Yes,        Review",
-        "RDSEED, 64, NATIVE_IO_FAILED, 41, No,        Review"
+        "RDSEED, 64, NATIVE_IO_FAILED, 41, No,        Review",
+        "RNDR,   43, DISCOVERY_FAILED, 41, No OS flag, Review"
     })
     void comparesIndependentObservations(Source source, int flags, Availability detected,
             int result, String flag, String decision) {

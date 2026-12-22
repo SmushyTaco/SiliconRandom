@@ -18,15 +18,20 @@ package consumer
 
 import com.smushytaco.siliconrandom.Source
 import com.smushytaco.siliconrandom.config.StartupCheck
-import com.smushytaco.siliconrandom.kotlin.nextInt
-import com.smushytaco.siliconrandom.kotlin.siliconRandom
+import com.smushytaco.siliconrandom.kotlin.*
+import com.smushytaco.siliconrandom.platform.FailureReason
+import com.smushytaco.siliconrandom.platform.FailureStage
 
 /** Exercises the staged Kotlin DSL and its dependency on the Java core. */
 fun main() {
     val rng = siliconRandom {
-        sources(Source.JDK)
+        sources(Source.OS, Source.JDK)
         startupCheck = StartupCheck.EXTENDED
     }
+    val rejected = rng.selectionReport().attempts().first()
+    check(rejected.failureReasonOrNull == FailureReason.NATIVE_ACCESS_DISABLED && !rejected.retryable)
+    check(rejected.failureStageOrNull == FailureStage.DISCOVERY)
+    check(rng.probe().failureOrNull == null)
     check(rng.nextInt(1..6) in 1..6)
     check(rng.generate(ByteArray(17)).bytesFrom(Source.JDK) == 17L)
 }

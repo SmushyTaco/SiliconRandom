@@ -17,6 +17,7 @@
 package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Failure;
 
 import java.io.Serial;
 
@@ -24,7 +25,7 @@ import java.io.Serial;
 public class NativeBackendException extends SourceUnavailableException {
     @Serial private static final long serialVersionUID = 1L;
 
-    NativeBackendException(Source source, String message) {
-        super(source, message);
+    NativeBackendException(Source source, Failure failure) {
+        super(source, failure);
     }
 }

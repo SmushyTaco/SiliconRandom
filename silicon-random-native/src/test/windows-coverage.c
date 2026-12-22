@@ -48,9 +48,14 @@ int main(void) {
     assert(check(12, 12, 8, 3, 3) == 8);
     assert(check(12, 4, 8, 3, 3) == 0);
     assert(check(12, 0, 12, 3, 3) == 0);
-    assert(check(12, 12, 12, 3, 4) == 0);
-    assert(check(12, 12, 12, 4, 3) == 0);
+    assert(calls == 3);
+    assert(check(0, 12, AFFINITY_FAILED, 3, 3) == AFFINITY_FAILED);
+    assert(check(12, AFFINITY_FAILED, 12, 3, 3) == AFFINITY_FAILED);
+    assert(check(12, 12, 12, 3, 4) == INCOMPLETE_COVERAGE);
+    assert(check(0, 0, 0, 3, 4) == INCOMPLETE_COVERAGE);
+    assert(check(12, 12, 12, 4, 3) == INCOMPLETE_COVERAGE);
     assert(calls == 0);
-    assert(common_features(1, 3, count, sample) == 0);
+    assert(common_features(1, 3, count, sample) == INCOMPLETE_COVERAGE);
+    assert(common_features(0, 3, count, sample) == INCOMPLETE_COVERAGE);
     return 0;
 }

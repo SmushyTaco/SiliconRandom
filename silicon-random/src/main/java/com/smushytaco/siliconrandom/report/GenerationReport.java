@@ -20,7 +20,6 @@ import com.smushytaco.siliconrandom.Source;
 
 import java.time.Duration;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * Measurements for one completed fill, excluding startup probes and concurrent requests. The report
@@ -43,10 +42,27 @@ public record GenerationReport(
         long hardwareAttempts,
         long hardwareRetries,
         Duration generationTime) {
-    /** Takes an immutable snapshot of the supplied counters. */
+    /**
+     * Copies the source totals and checks measurements for a single completed request.
+     *
+     * @throws IllegalArgumentException for negative measurements or inconsistent byte totals
+     */
     public GenerationReport {
         bytesBySource = Map.copyOf(bytesBySource);
-        Objects.requireNonNull(generationTime);
+        validateTotals(bytesGenerated, bytesBySource);
+        if (fallbackEvents < 0 || recoveryEvents < 0 || hardwareAttempts < 0 || hardwareRetries < 0
+                || generationTime.isNegative())
+            throw new IllegalArgumentException("Negative generation measurement");
+    }
+
+    /** Subtracts each contribution so an overflowing sum can never match the reported total. */
+    static void validateTotals(long remaining, Map<Source, Long> totals) {
+        for (long contribution : totals.values()) {
+            if (contribution < 0 || contribution > remaining)
+                throw new IllegalArgumentException("Invalid source byte count");
+            remaining -= contribution;
+        }
+        if (remaining != 0) throw new IllegalArgumentException("Byte counts do not sum to the total");
     }
 
     /**

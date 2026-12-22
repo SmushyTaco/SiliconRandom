@@ -61,11 +61,6 @@ public class SiliconRandomScope internal constructor(defaults: RandomConfig) {
     /** Startup read policy. Extended checks detect stalls and runs of identical words. */
     public var startupCheck: StartupCheck = defaults.startupCheck()
 
-    /** Set to true for basic checks or false to skip all startup reads. */
-    public var probeOnCreation: Boolean
-        get() = startupCheck != StartupCheck.NONE
-        set(value) { startupCheck = if (value) StartupCheck.BASIC else StartupCheck.NONE }
-
     /** Limits the byte and time intervals between recovery probes. */
     public var recoveryPolicy: RecoveryPolicy = defaults.recoveryPolicy()
 
@@ -110,9 +105,39 @@ public class SiliconRandomScope internal constructor(defaults: RandomConfig) {
  * Each call runs its own configured startup checks and callbacks. A successful first choice can
  * share an immutable [SelectionReport] with other generators.
  *
- * After repairing a temporary CPU helper I/O failure, call [Capabilities.retryCpuDiscovery]
+ * After resolving a CPU helper I/O failure or an inconclusive Windows ARM64 probe, call [Capabilities.retryCpuDiscovery]
  * on the instance returned by [SiliconRandom.capabilities] and create a new generator.
  * Existing generators keep their selection and runtime state.
  */
 public fun siliconRandom(configuration: SiliconRandomScope.() -> Unit = {}): SiliconRandom =
     SiliconRandomScope(RandomConfig.defaults()).apply(configuration).build()
+
+/** Ordered, immutable source preferences. */
+public val RandomConfig.sources: List<Source> get() = sources()
+
+/** Maximum retry rounds per uninterrupted stall. */
+public val RandomConfig.maxRetries: Int get() = maxRetries()
+
+/** Waiting policy between attempts. */
+public val RandomConfig.retryStrategy: RetryStrategy get() = retryStrategy()
+
+/** Per-stall budget in the original Java duration representation. */
+public val RandomConfig.retryTimeout: java.time.Duration get() = retryTimeout()
+
+/** Whether cumulative statistics are enabled. */
+public val RandomConfig.statisticsEnabled: Boolean get() = statisticsEnabled()
+
+/** Checks performed before selecting a candidate. */
+public val RandomConfig.startupCheck: StartupCheck get() = startupCheck()
+
+/** Whether paired hardware fallback is enabled. */
+public val RandomConfig.dynamicFallback: Boolean get() = dynamicFallback()
+
+/** Spacing between probes of the preferred instruction. */
+public val RandomConfig.recoveryPolicy: RecoveryPolicy get() = recoveryPolicy()
+
+/** Candidate accepted during initial selection. */
+public val SelectionReport.selectedSource: Source get() = selectedSource()
+
+/** Whether an earlier candidate failed during selection. */
+public val SelectionReport.usedFallback: Boolean get() = usedFallback()

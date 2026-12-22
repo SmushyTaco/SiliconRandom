@@ -36,3 +36,8 @@ for ((example, entryPoint) in mapOf("Inspect" to "Inspect", "Roll" to "RollKt"))
         jvmArgs("--enable-native-access=ALL-UNNAMED")
     }
 }
+
+// This internal tool exposes its entry points at package scope.
+tasks.javadoc {
+    (options as StandardJavadocDocletOptions).memberLevel = JavadocMemberLevel.PACKAGE
+}

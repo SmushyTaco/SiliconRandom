@@ -19,6 +19,7 @@ package com.smushytaco.siliconrandom.internal.jfr;
 import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.TestSources;
+import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.exception.RetryLimitExceededException;
 import com.smushytaco.siliconrandom.internal.Engine;
 import com.smushytaco.siliconrandom.internal.Reader;
@@ -87,7 +88,7 @@ class FlightRecordingTest {
         var calls = new AtomicInteger();
         Reader primary = (_, _) -> calls.getAndIncrement() == 0 ? 0 : 8;
         Reader partner = (_, n) -> n;
-        var config = SiliconRandom.builder().probeOnCreation(false).statistics(true).configuration();
+        var config = SiliconRandom.builder().startupCheck(StartupCheck.NONE).statistics(true).configuration();
         var rng = TestSources.select(config, listener, s -> s == Source.RDSEED ? primary : partner);
         rng.nextLong();
         try (var recording = new Recording()) {
@@ -120,7 +121,7 @@ class FlightRecordingTest {
             for (String name : names) recording.enable(PREFIX + name).withoutStackTrace();
             recording.start();
             var attempts = new AtomicInteger();
-            var cfg = SiliconRandom.builder().probeOnCreation(false).configuration();
+            var cfg = SiliconRandom.builder().startupCheck(StartupCheck.NONE).configuration();
             var rng =
                     TestSources.select(
                             cfg,

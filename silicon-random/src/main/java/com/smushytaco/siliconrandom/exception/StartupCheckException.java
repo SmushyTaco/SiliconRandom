@@ -17,6 +17,9 @@
 package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 
 import java.io.Serial;
 
@@ -30,6 +33,7 @@ public final class StartupCheckException extends RandomGenerationException {
      * @param source source that failed
      */
     public StartupCheckException(Source source) {
-        super(source, "Repeated identical words during startup check for " + source);
+        super(source, new Failure(FailureStage.STARTUP_PROBE, FailureReason.STARTUP_CHECK_FAILED,
+                "Repeated identical words during startup check for " + source));
     }
 }

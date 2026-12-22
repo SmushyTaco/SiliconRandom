@@ -17,9 +17,6 @@
 package com.smushytaco.siliconrandom;
 
 import com.smushytaco.siliconrandom.config.RandomConfig;
-import com.smushytaco.siliconrandom.config.RecoveryPolicy;
-import com.smushytaco.siliconrandom.config.RetryStrategy;
-import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.exception.SiliconRandomException;
 import com.smushytaco.siliconrandom.internal.Discovery;
 import com.smushytaco.siliconrandom.internal.Engine;
@@ -28,13 +25,11 @@ import com.smushytaco.siliconrandom.internal.SourceSelector;
 import com.smushytaco.siliconrandom.listener.RandomListener;
 import com.smushytaco.siliconrandom.platform.SourceInfo;
 import com.smushytaco.siliconrandom.report.*;
-import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.ReadOnlyBufferException;
-import java.time.Duration;
 import java.util.*;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
@@ -155,9 +150,21 @@ public final class SiliconRandom implements RandomGenerator {
      * @return generator selected using the supplied configuration
      */
     public static SiliconRandom create(RandomConfig configuration) {
+        return create(configuration, Engine.QUIET);
+    }
+
+    /**
+     * Selects a generator with a reusable policy and a listener specific to this instance.
+     *
+     * @param configuration validated settings
+     * @param listener synchronous listener for this generator
+     * @return a new generator using the supplied policy
+     * @throws SiliconRandomException if no permitted source works
+     */
+    public static SiliconRandom create(RandomConfig configuration, RandomListener listener) {
         return SourceSelector.select(
                 Objects.requireNonNull(configuration),
-                Engine.QUIET,
+                Objects.requireNonNull(listener),
                 Discovery.current()::factory,
                 SiliconRandom::new);
     }
@@ -167,12 +174,13 @@ public final class SiliconRandom implements RandomGenerator {
      *
      * @return a builder with default settings
      */
-    public static Builder builder() {
+    public static RandomConfig.Builder builder() {
         return RandomConfig.defaults().toBuilder();
     }
 
     /**
-     * Returns the shared discovery service. After a transient CPU helper I/O failure, use
+     * Returns the shared discovery service. After a temporary CPU helper I/O failure or
+     * an inconclusive Windows ARM64 instruction probe, use
      * {@link Capabilities#retryCpuDiscovery()} to retry discovery for future selections.
      *
      * @return shared capabilities for this copy of the library
@@ -636,220 +644,5 @@ public final class SiliconRandom implements RandomGenerator {
      */
     public BigInteger nextBigInteger(BigInteger origin, BigInteger bound) {
         return nextBigInteger(bound.subtract(origin)).add(origin);
-    }
-
-    /** Mutable, single-threaded builder. Instances created by it share no mutable configuration. */
-    public static final class Builder {
-        private List<Source> order;
-        private int retries;
-        private RetryStrategy strategy;
-        private Duration timeout;
-        private boolean stats;
-        private StartupCheck startup;
-        private RecoveryPolicy recovery;
-        private boolean dynamicDefault;
-        private @Nullable Boolean dynamicOverride;
-        private RandomListener callbacks = Engine.QUIET;
-
-        /**
-         * Copies a configuration into a mutable builder without a listener.
-         *
-         * @param config settings to copy
-         */
-        public Builder(RandomConfig config) {
-            order = config.sources();
-            retries = config.maxRetries();
-            strategy = config.retryStrategy();
-            timeout = config.retryTimeout();
-            stats = config.statisticsEnabled();
-            startup = config.startupCheck();
-            recovery = config.recoveryPolicy();
-            dynamicDefault = config.dynamicFallback();
-        }
-
-        /**
-         * Sets the exact source preference order.
-         *
-         * @param first preferred source
-         * @param alternatives other allowed sources
-         * @return this builder
-         */
-        public Builder sources(Source first, Source... alternatives) {
-            var ordered = new ArrayList<Source>();
-            ordered.add(first);
-            Collections.addAll(ordered, alternatives);
-            return sources(ordered);
-        }
-
-        /**
-         * Sets the exact source preference order.
-         *
-         * @param sources ordered nonempty candidate list
-         * @return this builder
-         */
-        public Builder sources(List<Source> sources) {
-            order = List.copyOf(sources);
-            dynamicDefault = false;
-            return this;
-        }
-
-        /**
-         * Returns this builder restricted to hardware, preferring RDSEED and RNDRRS.
-         *
-         * @return this builder restricted to hardware, preferring RDSEED and RNDRRS
-         */
-        public Builder hardwareOnly() {
-            order = RandomConfig.hardwareOnly().sources();
-            dynamicDefault = true;
-            return this;
-        }
-
-        /**
-         * Returns this builder restricted to seed instructions.
-         *
-         * @return this builder restricted to seed instructions
-         */
-        public Builder freshEntropyOnly() {
-            return sources(RandomConfig.freshEntropyOnly().sources());
-        }
-
-        /**
-         * Returns this builder with the source order from {@link RandomConfig#fast()}.
-         *
-         * @return this builder with the source order from {@link RandomConfig#fast()}
-         */
-        public Builder fast() {
-            return sources(RandomConfig.fast().sources());
-        }
-
-        /**
-         * Overrides the selected policy's default. A temporary switch requires both instructions in
-         * the list with RDSEED before RDRAND or RNDRRS before RNDR. No sources are added.
-         *
-         * @param value whether to allow temporary CPU fallback and recovery
-         * @return this builder
-         */
-        public Builder dynamicFallback(boolean value) {
-            dynamicOverride = value;
-            return this;
-        }
-
-        /**
-         * Limits retry rounds during each uninterrupted stall. A round can include both
-         * instructions and an immediate preferred-source recheck.
-         *
-         * @param value maximum consecutive retries without progress
-         * @return this builder
-         */
-        public Builder maxRetries(int value) {
-            retries = value;
-            return this;
-        }
-
-        /**
-         * Sets the time budget for a stall, including retry and transition callbacks after
-         * detection. A callback already running is never interrupted.
-         *
-         * @param value positive retry deadline
-         * @return this builder
-         */
-        public Builder retryTimeout(Duration value) {
-            timeout = value;
-            return this;
-        }
-
-        /**
-         * Sets how the calling thread waits between attempts.
-         *
-         * @param value waiting policy
-         * @return this builder
-         */
-        public Builder retryStrategy(RetryStrategy value) {
-            strategy = value;
-            return this;
-        }
-
-        /**
-         * Enables or disables cumulative counters. Disabled generators allocate no cumulative
-         * counters and can still produce per-request reports.
-         *
-         * @param value enable statistics
-         * @return this builder
-         */
-        public Builder statistics(boolean value) {
-            stats = value;
-            return this;
-        }
-
-        /**
-         * Selects the basic startup check or skips probing.
-         *
-         * @param value sample before selection
-         * @return this builder
-         */
-        public Builder probeOnCreation(boolean value) {
-            return startupCheck(value ? StartupCheck.BASIC : StartupCheck.NONE);
-        }
-
-        /**
-         * Chooses how to check each source before selection.
-         *
-         * @param value check to perform before accepting a candidate
-         * @return this builder
-         */
-        public Builder startupCheck(StartupCheck value) {
-            startup = Objects.requireNonNull(value);
-            return this;
-        }
-
-        /**
-         * Configures when to retry a stalled instruction.
-         *
-         * @param value recovery spacing for dynamic CPU fallback
-         * @return this builder
-         */
-        public Builder recoveryPolicy(RecoveryPolicy value) {
-            recovery = Objects.requireNonNull(value);
-            return this;
-        }
-
-        /**
-         * Registers the listener for this generator.
-         *
-         * @param value synchronous listener
-         * @return this builder
-         */
-        public Builder listener(RandomListener value) {
-            callbacks = Objects.requireNonNull(value);
-            return this;
-        }
-
-        /**
-         * Returns a validated snapshot excluding callbacks.
-         *
-         * @return a validated snapshot excluding callbacks
-         */
-        public RandomConfig configuration() {
-            return new RandomConfig(
-                    order,
-                    retries,
-                    strategy,
-                    timeout,
-                    stats,
-                    startup,
-                    dynamicOverride != null ? dynamicOverride : dynamicDefault,
-                    recovery);
-        }
-
-        /**
-         * Returns a newly selected generator.
-         *
-         * @return a newly selected generator
-         * @throws SiliconRandomException if no permitted source works
-         */
-        public SiliconRandom build() {
-            return SourceSelector.select(
-                    configuration(), callbacks, Discovery.current()::factory, SiliconRandom::new);
-        }
     }
 }

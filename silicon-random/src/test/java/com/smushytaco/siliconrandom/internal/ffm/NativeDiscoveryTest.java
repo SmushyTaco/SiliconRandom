@@ -23,6 +23,7 @@ import com.smushytaco.siliconrandom.exception.NativeLibraryLoadException;
 import com.smushytaco.siliconrandom.exception.NoAvailableSourceException;
 import com.smushytaco.siliconrandom.platform.Architecture;
 import com.smushytaco.siliconrandom.platform.Availability;
+import com.smushytaco.siliconrandom.platform.FailureReason;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -108,9 +109,17 @@ class NativeDiscoveryTest {
         public static void verify(IOException problem, AtomicReference<Runnable> duringRetry)
                 throws Exception {
             var expected = Availability.valueOf(System.getProperty("expected"));
+            var reason = switch (problem) {
+                case FileNotFoundException _ -> FailureReason.NATIVE_LIBRARY_MISSING;
+                case ZipException _, EOFException _ -> FailureReason.NATIVE_ARCHIVE_CORRUPT;
+                default -> FailureReason.NATIVE_IO_FAILED;
+            };
             var caps = SiliconRandom.capabilities();
             var cpu = caps.architecture() == Architecture.AARCH64 ? Source.RNDR : Source.RDRAND;
-            if (cpu.info().availability() != expected || caps.nativeLibraryLoaded())
+            if (cpu.info().failureReason().orElseThrow() != reason
+                    || cpu.info().retryable() != (expected == Availability.NATIVE_IO_FAILED)
+                    || cpu.info().integrityFailure() != (expected == Availability.NATIVE_INTEGRITY_FAILED)
+                    || cpu.info().availability() != expected || caps.nativeLibraryLoaded())
                 throw new AssertionError(cpu.info());
             try {
                 SiliconRandom.require(cpu);
@@ -119,7 +128,8 @@ class NativeDiscoveryTest {
                 var type = expected == Availability.NATIVE_INTEGRITY_FAILED
                         ? NativeLibraryIntegrityException.class
                         : NativeLibraryLoadException.class;
-                if (failure.getClass() != type) throw failure;
+                if (failure.getClass() != type || failure.failureReason() != reason
+                        || !failure.failure().equals(cpu.info().failure().orElseThrow())) throw failure;
                 if (problem instanceof FileNotFoundException) {
                     if (!(failure.getCause() instanceof FileNotFoundException)) throw failure;
                 } else if (failure.getCause() != problem) throw failure;
@@ -130,9 +140,11 @@ class NativeDiscoveryTest {
                 throw new AssertionError("Expected both CPU candidates to fail");
             } catch (NoAvailableSourceException total) {
                 var errors = total.getSuppressed();
-                if (errors.length != 2) throw total;
+                if (total.failureReason() != FailureReason.NO_AVAILABLE_SOURCE || errors.length != 2)
+                    throw total;
                 for (int i = 0; i < errors.length; i++) {
                     if (!(errors[i] instanceof NativeLibraryLoadException failure)
+                            || failure.failureReason() != reason
                             || failure.source() != (i == 0 ? cpu : partner)
                             || (failure instanceof NativeLibraryIntegrityException)
                                     != (expected == Availability.NATIVE_INTEGRITY_FAILED))
@@ -144,7 +156,8 @@ class NativeDiscoveryTest {
             }
             var rng = SiliconRandom.prefer(cpu, Source.JDK);
             var first = rng.selectionReport().attempts().getFirst();
-            if (rng.source() != Source.JDK || first.source() != cpu || first.availability() != expected)
+            if (!first.failure().equals(cpu.info().failure()) || first.retryable() != cpu.info().retryable()
+                    || rng.source() != Source.JDK || first.source() != cpu || first.availability() != expected)
                 throw new AssertionError(rng.selectionReport());
             var priorSnapshot = caps.sources();
             var priorHardware = caps.hardwareSources();
@@ -171,7 +184,10 @@ class NativeDiscoveryTest {
                 throw new AssertionError("Accepted an invalid image");
             var result = expected == Availability.NATIVE_IO_FAILED
                     ? Availability.NATIVE_INTEGRITY_FAILED : expected;
-            if (cpu.info().availability() != result || partner.info().availability() != result
+            var after = expected == Availability.NATIVE_IO_FAILED ? FailureReason.NATIVE_SIZE_MISMATCH : reason;
+            if (cpu.info().failureReason().orElseThrow() != after || cpu.info().retryable()
+                    || first.failureReason().orElseThrow() != reason
+                    || cpu.info().availability() != result || partner.info().availability() != result
                     || caps.sources().get(cpu).availability() != result
                     || caps.sources().get(partner).availability() != result
                     || priorSnapshot.get(cpu).availability() != expected

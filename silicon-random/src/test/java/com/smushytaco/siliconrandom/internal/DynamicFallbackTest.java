@@ -21,11 +21,13 @@ import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.TestSources;
 import com.smushytaco.siliconrandom.config.RandomConfig;
 import com.smushytaco.siliconrandom.config.RecoveryPolicy;
+import com.smushytaco.siliconrandom.config.StartupCheck;
 import com.smushytaco.siliconrandom.exception.HardwareFailureException;
 import com.smushytaco.siliconrandom.exception.RandomGenerationException;
 import com.smushytaco.siliconrandom.exception.RetryLimitExceededException;
 import com.smushytaco.siliconrandom.exception.UnsupportedInstructionException;
 import com.smushytaco.siliconrandom.listener.RandomListener;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 import com.smushytaco.siliconrandom.report.HealthStatus;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
@@ -61,7 +63,7 @@ class DynamicFallbackTest {
         return SiliconRandom.builder()
                 .statistics(true)
                 .maxRetries(0)
-                .probeOnCreation(false)
+                .startupCheck(StartupCheck.NONE)
                 .configuration();
     }
 
@@ -131,7 +133,7 @@ class DynamicFallbackTest {
         var attempts = new AtomicInteger();
         var rng =
                 x86(
-                        settings().toBuilder().probeOnCreation(true).configuration(),
+                        settings().toBuilder().startupCheck(StartupCheck.BASIC).configuration(),
                         (out, n) -> attempts.getAndIncrement() == 0 ? 0 : constant(1).read(out, n),
                         constant(2));
         assertTrue(rng.usedFallback());
@@ -268,14 +270,16 @@ class DynamicFallbackTest {
                 (_, _) -> {
                     throw new IllegalStateException("fault");
                 };
-        var startupConfig = settings().toBuilder().probeOnCreation(true).configuration();
+        var startupConfig = settings().toBuilder().startupCheck(StartupCheck.BASIC).configuration();
         for (var invalid :
                 List.of(broken, (_, _) -> -1, (_, _) -> 3, (_, n) -> n + 1)) {
             var rng = x86(settings(), invalid, alternate);
             var fault = assertThrows(HardwareFailureException.class, rng::nextLong);
             assertEquals(Source.RDSEED, fault.source());
             assertEquals(0, rng.statistics().fallbackEvents());
-            assertThrows(HardwareFailureException.class, () -> x86(startupConfig, invalid, alternate));
+            assertEquals(FailureStage.GENERATION, fault.failureStage());
+            var startup = assertThrows(HardwareFailureException.class, () -> x86(startupConfig, invalid, alternate));
+            assertEquals(FailureStage.STARTUP_PROBE, startup.failureStage());
         }
         assertEquals(0, calls.get());
         var failed = x86(settings(), EMPTY, broken);

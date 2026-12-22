@@ -19,7 +19,7 @@ package consumer;
 import com.smushytaco.siliconrandom.SiliconRandom;
 import com.smushytaco.siliconrandom.Source;
 import com.smushytaco.siliconrandom.config.RandomConfig;
-import com.smushytaco.siliconrandom.exception.SiliconRandomException;
+import com.smushytaco.siliconrandom.exception.SourceException;
 import com.smushytaco.siliconrandom.jca.SiliconRandomProvider;
 import com.smushytaco.siliconrandom.listener.RandomListener;
 import com.smushytaco.siliconrandom.platform.SourceInfo;
@@ -46,7 +46,7 @@ final class Main {
             var rng = RandomConfig.operatingSystem().toBuilder().listener(new RandomListener() {}).build();
             GenerationReport report = rng.generate(new byte[8]);
             if (report.bytesFrom(Source.OS) != 8) throw new AssertionError(report);
-        } catch (SiliconRandomException failure) {
+        } catch (SourceException failure) {
             throw new AssertionError(failure.source().name(), failure);
         }
         if (!SiliconRandom.capabilities().nativeLibraryLoaded())

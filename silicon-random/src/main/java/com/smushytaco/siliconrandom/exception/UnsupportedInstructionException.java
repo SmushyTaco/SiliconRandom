@@ -17,6 +17,9 @@
 package com.smushytaco.siliconrandom.exception;
 
 import com.smushytaco.siliconrandom.Source;
+import com.smushytaco.siliconrandom.platform.Failure;
+import com.smushytaco.siliconrandom.platform.FailureReason;
+import com.smushytaco.siliconrandom.platform.FailureStage;
 
 import java.io.Serial;
 
@@ -31,6 +34,6 @@ public class UnsupportedInstructionException extends SourceUnavailableException 
      * @param message diagnostic description
      */
     public UnsupportedInstructionException(Source source, String message) {
-        super(source, message);
+        super(source, new Failure(FailureStage.DISCOVERY, FailureReason.UNSUPPORTED_CPU, message));
     }
 }
