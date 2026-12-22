@@ -35,6 +35,10 @@ enum class TargetOS(
 abstract class CompileNative @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
     @get:Input abstract val os: Property<TargetOS>
     @get:Input abstract val cpu: Property<String>
+    @get:Input abstract val probe: Property<Boolean>
+
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val headers: ConfigurableFileCollection
 
     @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val source: RegularFileProperty
@@ -72,22 +76,29 @@ abstract class CompileNative @Inject constructor(private val exec: ExecOperation
             executable(clang.get().asFile)
             args("--target=$arch-${platform.triple}", "-O2", "-ffreestanding", "-fno-stack-protector",
                 "-fvisibility=hidden", "-Wall", "-Werror")
-            if (platform == TargetOS.Windows) args("-fms-extensions", "-fasync-exceptions")
-            else args("-fPIC")
+            if (platform != TargetOS.Windows) args("-fPIC")
+            if (probe.get()) args("-fms-extensions", "-fasync-exceptions")
             args("-c", source.get().asFile, "-o", obj)
         }
 
         when (platform) {
-            TargetOS.Windows -> {
-                // The ARM64 feature probe uses structured exception handling.
-                val imports = if (arm) {
-                    scratch.resolve("ntdll.def").writeText("LIBRARY ntdll.dll\nEXPORTS\n__C_specific_handler\n")
-                    link("/lib", "/machine:arm64", "/def:ntdll.def", "/out:ntdll.lib")
-                    arrayOf("ntdll.lib")
-                } else emptyArray()
-                link("/dll", "/noentry", "/nodefaultlib", "/noimplib", "/timestamp:0",
-                    "/out:$output", obj, *imports)
-            }
+            TargetOS.Windows -> if (probe.get()) {
+                // Import only system APIs. No Windows SDK or C runtime is required.
+                fun imports(name: String, vararg symbols: String) {
+                    scratch.resolve("$name.def").writeText(
+                        "LIBRARY $name.dll\nEXPORTS\n" + symbols.joinToString("\n", postfix = "\n")
+                    )
+                    link("/lib", "/machine:arm64", "/def:$name.def", "/out:$name.lib")
+                }
+                imports("ntdll", "__C_specific_handler")
+                imports("kernel32", "GetActiveProcessorGroupCount", "GetActiveProcessorCount",
+                    "GetMaximumProcessorCount", "GetCurrentThread", "SetThreadGroupAffinity",
+                    "GetCurrentProcessorNumberEx", "SetErrorMode", "ExitProcess")
+                link("/subsystem:windows", "/entry:probe", "/nodefaultlib", "/timestamp:0",
+                    "/out:$output", obj, "kernel32.lib", "ntdll.lib")
+            } else link(
+                "/dll", "/noentry", "/nodefaultlib", "/noimplib", "/timestamp:0", "/out:$output", obj
+            )
             TargetOS.MacOS -> link(
                 "-dylib", "-arch", if (arm) "arm64" else arch, "-platform_version", "macos", "11.0", "11.0",
                 "-install_name", "@rpath/${output.name}", "-adhoc_codesign", "-o", output.path, obj
@@ -120,7 +131,7 @@ fun llvmTool(vararg names: String): Provider<RegularFile> {
 val compiler = llvmTool("clang")
 val compileNatives = tasks.register("compileNatives") {
     group = "build"
-    description = "Build all bundled CPU libraries and their SHA-256 checksums."
+    description = "Build all bundled CPU helpers and their SHA-256 checksums."
 }
 
 /** Builds the core's trusted size and digest table from the exact CPU images being packaged. */
@@ -166,7 +177,7 @@ abstract class GenerateNativeDigests : DefaultTask() {
 val requestedTasks = gradle.startParameter.taskNames
 val generateNativeDigests = tasks.register<GenerateNativeDigests>("generateNativeDigests") {
     group = "build"
-    description = "Generate NativeDigests.java with the sizes and SHA-256 checksums of the bundled CPU libraries."
+    description = "Generate NativeDigests.java with the sizes and SHA-256 checksums of the bundled CPU helpers."
     dependsOn(compileNatives)
     template.set(layout.projectDirectory.file("src/templates/NativeDigests.java"))
     images.from(layout.buildDirectory.dir("resources/native"))
@@ -176,26 +187,33 @@ val generateNativeDigests = tasks.register<GenerateNativeDigests>("generateNativ
         requestedTasks.all { it.substringAfterLast(':') == "dokkaGenerateHtml" })
 }
 
-for (platform in TargetOS.entries) {
+fun registerNative(platform: TargetOS, arch: String, label: String, isProbe: Boolean = false) {
+    val target = "${platform.name.lowercase()}-$arch"
+    val path = if (isProbe) "$target-probe/silicon-probe.exe" else "$target/${platform.library}"
+    val binary = "resources/native/$path"
     val driver = llvmTool(platform.linker, "lld")
-    for ((arch, label) in listOf("x86_64" to "X64", "aarch64" to "Arm64")) {
-        val target = "${platform.name.lowercase()}-$arch"
-        val path = "$target/${platform.library}"
-        val binary = "resources/native/$path"
-        generateNativeDigests.configure { paths.add(path) }
-        val compile = tasks.register<CompileNative>("compile$platform$label") {
-            group = "build"
-            description = "Build the CPU library for $target."
-            os.set(platform)
-            cpu.set(arch)
-            source.set(layout.projectDirectory.file("src/random.c"))
-            clang.set(compiler)
-            linker.set(driver)
-            library.set(layout.buildDirectory.file(binary))
-            checksum.set(layout.buildDirectory.file("$binary.sha256"))
-        }
-        compileNatives.configure { dependsOn(compile) }
+    generateNativeDigests.configure { paths.add(path) }
+    val compile = tasks.register<CompileNative>("compile$platform$label") {
+        group = "build"
+        description = "Build the native helper $path."
+        os.set(platform)
+        cpu.set(arch)
+        probe.set(isProbe)
+        if (arch == "aarch64") headers.from(layout.projectDirectory.file("src/arm.h"))
+        if (isProbe) headers.from(layout.projectDirectory.file("src/windows-coverage.h"))
+        source.set(layout.projectDirectory.file(if (isProbe) "src/windows-probe.c" else "src/random.c"))
+        clang.set(compiler)
+        linker.set(driver)
+        library.set(layout.buildDirectory.file(binary))
+        checksum.set(layout.buildDirectory.file("$binary.sha256"))
     }
+    compileNatives.configure { dependsOn(compile) }
 }
+
+for (platform in TargetOS.entries) {
+    registerNative(platform, "x86_64", "X64")
+    registerNative(platform, "aarch64", "Arm64")
+}
+registerNative(TargetOS.Windows, "aarch64", "Arm64Probe", isProbe = true)
 
 tasks.assemble { dependsOn(compileNatives) }

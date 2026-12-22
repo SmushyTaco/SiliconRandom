@@ -194,12 +194,17 @@ public final class NativeAccess {
             var library =
                     SymbolLookup.libraryLookup(
                             path, windows == null ? Arena.ofAuto() : windows.lifetime);
-            var features = function(library, "sr_features", JAVA_INT, ADDRESS);
             var fill = fillHandle(library);
             var info = arena.allocate(65, 8);
-            int mask = (int) features.invokeExact(info);
-            if (arch == Architecture.AARCH64 && os != OperatingSystem.WINDOWS)
+            int mask;
+            if (arch == Architecture.AARCH64 && os == OperatingSystem.WINDOWS) {
+                mask = WindowsArmProbe.detect();
+            } else if (arch == Architecture.AARCH64) {
                 mask = armRng(os, arena) ? 12 : 0;
+            } else {
+                var features = function(library, "sr_features", JAVA_INT, ADDRESS);
+                mask = (int) features.invokeExact(info);
+            }
             var cpu =
                     new Cpu(
                             mask,
@@ -252,9 +257,11 @@ public final class NativeAccess {
                 };
             }
             case MACOS -> {
+                // Let dyld resolve the framework from its shared cache. The Path overload
+                // requires a real file on disk before it calls the dynamic loader.
                 var security =
                         SymbolLookup.libraryLookup(
-                                Path.of("/System/Library/Frameworks/Security.framework/Security"),
+                                "/System/Library/Frameworks/Security.framework/Security",
                                 Arena.global());
                 var fill =
                         function(

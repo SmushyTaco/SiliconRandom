@@ -35,7 +35,7 @@ tasks.javadoc {
 
 tasks.named<Jar>("sourcesJar") {
     from("../silicon-random-native") {
-        include("build.gradle.kts", "src/random.c")
+        include("build.gradle.kts", "src/*.c", "src/*.h")
         into("native")
     }
 }

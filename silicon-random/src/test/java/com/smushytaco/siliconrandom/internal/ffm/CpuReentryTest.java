@@ -25,6 +25,7 @@ import com.smushytaco.siliconrandom.exception.UnsupportedInstructionException;
 import com.smushytaco.siliconrandom.internal.Discovery;
 import com.smushytaco.siliconrandom.platform.Architecture;
 import com.smushytaco.siliconrandom.platform.Availability;
+import com.smushytaco.siliconrandom.platform.OperatingSystem;
 import com.smushytaco.siliconrandom.platform.SourceInfo;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,6 +64,7 @@ class CpuReentryTest {
         static void main() throws Exception {
             var scenario = System.getProperty("scenario");
             var reads = new AtomicInteger();
+            var probeReads = new AtomicInteger();
             var callback = new AtomicReference<Runnable>();
             var core = SiliconRandom.class.getProtectionDomain().getCodeSource().getLocation();
             var tests = Probe.class.getProtectionDomain().getCodeSource().getLocation();
@@ -72,6 +74,10 @@ class CpuReentryTest {
                         public InputStream getResourceAsStream(String name) {
                             if (!name.startsWith(NativeImage.ROOT.substring(1)))
                                 return super.getResourceAsStream(name);
+                            if (name.endsWith("/silicon-probe.exe")) {
+                                probeReads.incrementAndGet();
+                                return Probe.class.getResourceAsStream("/" + name);
+                            }
                             if (reads.incrementAndGet() == 1) {
                                 callback.get().run();
                                 if (scenario.equals("truncated")) return InputStream.nullInputStream();
@@ -86,6 +92,11 @@ class CpuReentryTest {
                         .invoke(null, callback, scenario);
                 int expected = scenario.equals("aborted") ? 2 : 1;
                 if (reads.get() != expected) throw new AssertionError("Resource reads: " + reads.get());
+                var caps = SiliconRandom.capabilities();
+                boolean needsProbe = caps.operatingSystem() == OperatingSystem.WINDOWS
+                        && caps.architecture() == Architecture.AARCH64 && !scenario.equals("truncated");
+                if (probeReads.get() != (needsProbe ? 1 : 0))
+                    throw new AssertionError("Probe reads: " + probeReads.get());
             }
         }
 

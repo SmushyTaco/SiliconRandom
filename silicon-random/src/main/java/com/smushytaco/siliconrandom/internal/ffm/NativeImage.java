@@ -32,7 +32,7 @@ import java.util.HexFormat;
  * @param sha256 expected SHA-256 in hexadecimal
  */
 record NativeImage(String path, int size, String sha256) {
-    /** Namespace shared by the eight bundled helpers. */
+    /** Namespace shared by the bundled libraries and the Windows ARM64 probe. */
     static final String ROOT = "/META-INF/com.smushytaco/silicon-random/native/";
 
     /** Signals a CPU helper whose length or digest could not be verified. */

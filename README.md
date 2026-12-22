@@ -256,7 +256,7 @@ Use the `SiliconSecureRandom` factories when every Gaussian draw must respect th
 
 ## Platforms and development
 
-Building from source requires JDK 25 and Clang with LLVM LLD on PATH. Gradle cross-compiles all targets automatically. The core JAR bundles eight small native libraries built from [one C file](silicon-random-native/src/random.c). It uses Java FFM and requires no separate native installation. Users of the published JAR need no C compiler.
+Building from source requires JDK 25 and Clang with LLVM LLD on PATH. Gradle cross-compiles all targets automatically. The core JAR bundles eight small [native libraries](silicon-random-native/src/random.c) and a [Windows ARM64 probe](silicon-random-native/src/windows-probe.c). It uses Java FFM and requires no separate native installation. Users of the published JAR need no C compiler.
 
 Before extracting a CPU helper, SiliconRandom checks its exact length and SHA-256 against values compiled into the core. Check `Source.info()` or the selection report for the reason a CPU source was skipped.
 
@@ -297,6 +297,10 @@ Java calls the operating system functions directly through FFM in [NativeAccess.
 | FreeBSD | x86-64, ARM64 | getrandom |
 
 An architecture target indicates a bundled binary. Instruction availability depends on what the host exposes. CI runs JUnit on all eight targets. FreeBSD uses x86-64 and ARM64 virtual machines, with ARM64 emulated. The tests require the native library and OS randomness service on every target. They exercise CPU instructions when the guest exposes them and check rejection otherwise.
+
+On Windows ARM64, first CPU discovery launches a verified native probe in a separate process. It checks `RNDR` and `RNDRRS` independently across Windows processor groups. Only instructions supported by every logical processor are enabled. A blocked launch, crash, five-second timeout, incomplete coverage or spare CPU hot-add capacity disables direct hardware sources. In that case `auto()` prefers `BCryptGenRandom`, then the JDK.
+
+Discovery caches the result. Subsequent hardware reads use the DLL directly. Choosing `os()` or `jdk()` alone never launches the probe.
 
 See [building, tests, benchmarks and releases](CONTRIBUTING.md) for toolchain setup, JUnit 6, JMH and Maven Central publishing.
 

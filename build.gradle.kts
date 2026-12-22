@@ -100,6 +100,7 @@ val preparePlatformTests = tasks.register<Sync>("preparePlatformTests") {
 }
 
 val apiJars = files()
+val releaseJars = files()
 val staging = layout.buildDirectory.dir("staging")
 
 // IntelliJ's Kotlin importer discovers this task even on the first sync, before it
@@ -153,7 +154,10 @@ subprojects {
         tasks.withType<Test>().configureEach {
             useJUnitPlatform()
             jvmArgs("--enable-native-access=ALL-UNNAMED")
-            testLogging { events("failed", "skipped") }
+            testLogging {
+                events("failed", "skipped")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
         }
         tasks.withType<Javadoc>().configureEach {
             options.encoding = "UTF-8"
@@ -203,6 +207,10 @@ subprojects {
 
     pluginManager.withPlugin("maven-publish") {
         val component = components[if (bom) "javaPlatform" else "java"]
+        if (!bom) releaseJars.from(tasks.withType<Jar>())
+        tasks.withType<AbstractPublishToMaven>().configureEach {
+            dependsOn(":checkReleaseJars")
+        }
         val summary = when (artifactName) {
             "silicon-random-jca" -> "JCA SecureRandom provider with supplemental hardware entropy"
             "silicon-random-kotlin" -> "Kotlin extensions for SiliconRandom"
@@ -264,6 +272,19 @@ val apiJdk = javaToolchains.launcherFor {
     languageVersion.set(JavaLanguageVersion.of(javaLevel))
     vendor.set(JvmVendorSpec.ADOPTIUM)
 }
+val checkReleaseJars = tasks.register<JavaExec>("checkReleaseJars") {
+    group = "verification"
+    description = "Check release JARs for CI diagnostics and verify the bundled native files."
+    javaLauncher.set(apiJdk)
+    classpath = apiTool
+    mainClass.set("com.smushytaco.siliconrandom.verification.ReleaseJars")
+    inputs.files(releaseJars)
+    args(project.version.toString())
+    val jars = releaseJars
+    argumentProviders.add(CommandLineArgumentProvider { jars.files.map { it.absolutePath }.sorted() })
+}
+tasks.check { dependsOn(checkReleaseJars) }
+
 for (mode in listOf("check", "update")) {
     val apiTask = tasks.register<JavaExec>("${mode}JavaApi") {
         group = "verification"

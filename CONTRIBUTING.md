@@ -76,7 +76,7 @@ We’re happy to help.
 
 On Unix, use `bash ./gradlew` if the executable bit was lost in a Windows checkout.
 
-Use JDK 25, Clang and LLVM LLD. Gradle uses your installed LLVM tools. The wrapper selects Gradle and the version catalog pins JUnit 6, Kotlin and Dokka. Compilation produces all eight CPU libraries on one host without target SDKs. The build expects `clang`, `lld-link`, `ld.lld` and `ld64.lld` on PATH. The generic `lld` driver also works when individual front ends are unavailable.
+Use JDK 25, Clang and LLVM LLD. Gradle uses your installed LLVM tools. The wrapper selects Gradle and the version catalog pins JUnit 6, Kotlin and Dokka. Compilation produces all eight CPU libraries and the Windows ARM64 probe on one host without target SDKs. The build expects `clang`, `lld-link`, `ld.lld` and `ld64.lld` on PATH. The generic `lld` driver also works when individual front ends are unavailable.
 
 Gradle and the Java and Kotlin toolchains use Eclipse Temurin (Adoptium). In `gradle/libs.versions.toml`, `java` selects the compilation toolchain and `gradleJava` selects the Gradle daemon JDK. After changing `gradleJava`, run `./gradlew updateDaemonJvm` from the repository root with network access. Commit both generated `gradle/gradle-daemon-jvm.properties` files, one at the root and one under `verification/consumers`, alongside the catalog.
 
@@ -141,7 +141,7 @@ The main build checks Java signatures and module exports against `verification/a
 
 ## Native library tasks
 
-The Kotlin DSL registers one compilation task per OS and architecture. The configuration cache lets Gradle schedule independent targets concurrently within its worker limit. Each task tracks the C source, compiler, linker, platform and CPU, and writes a library and its SHA-256 digest. A regular build runs the aggregate task automatically.
+The Kotlin DSL registers one library task per OS and architecture and a separate `compileWindowsArm64Probe` task. The configuration cache lets Gradle schedule independent targets concurrently within its worker limit. Each task tracks its C source and headers, compiler, linker, platform and CPU, and writes a binary and its SHA-256 digest. A regular build runs the aggregate task automatically.
 
 ```sh
 ./gradlew :silicon-random-native:compileNatives
@@ -150,13 +150,19 @@ The Kotlin DSL registers one compilation task per OS and architecture. The confi
 
 Use `compile` followed by `Windows`, `Linux`, `MacOS` or `FreeBSD`, then `X64` or `Arm64`. The outputs go to `silicon-random-native/build/resources/native/`. To force recompilation after changing system libraries behind the compiler, use `--rerun-tasks`. CI builds the binaries once, then tests those same files on the target systems.
 
-`:silicon-random-native:generateNativeDigests` validates all eight images and their build checksums, then generates the package-private `NativeDigests` class for Java compilation. The source JAR includes the generated metadata. The core packages the images and inspection checksums under `META-INF/com.smushytaco/silicon-random/native/`. The runtime uses the sizes and digests compiled into the core. Keep the GraalVM resource pattern in sync with this path. The documentation-only Pages command can compile an empty table on a fresh checkout without native images. A partial set fails the build.
+`:silicon-random-native:generateNativeDigests` validates all eight libraries, the probe executable and their build checksums, then generates the package-private `NativeDigests` class for Java compilation. The source JAR includes the generated metadata. The core packages the images and inspection checksums under `META-INF/com.smushytaco/silicon-random/native/`. The runtime uses the sizes and digests compiled into the core. Keep the GraalVM resource pattern in sync with this path. The documentation-only Pages command can compile an empty table on a fresh checkout without native images. A partial set fails the build.
 
 ## Validate a platform
 
 Run `./gradlew test --no-build-cache` on the target JVM. The native tests require CPU library loading and the native OS service. Instruction tests take the hardware path only for advertised instructions and verify rejection on unsupported hosts. Scripted readers cover partial writes, successful zero values, retries, paired CPU fallback and recovery, concurrent source attribution, timeouts and malformed backend counts. The core tests cover JFR event contents, interrupted reads, extended startup checks, recovery windows, per-request measurements and overlapping native calls. Child JVMs verify fallback with only java.base available and lazy discovery with native access enabled.
 
 On real hardware, use `SiliconRandom.capabilities()` to inspect the operating system, architecture and available sources. A VM can mask CPU features. A process that cannot execute files under its temp directory may need a private executable directory supplied via `-Djava.io.tmpdir=...`.
+
+Each of the eight CI targets reports its CPU model when available, the platform feature flags, SiliconRandom's discovery result and an isolated execution attempt for each instruction. The native diagnostic checks CPUID on x64, `HWCAP2_RNG` on Linux and FreeBSD ARM64, and `hw.optional.arm.FEAT_RNG` on macOS ARM64. Windows ARM64 has no corresponding OS flag, so CI compares discovery directly with execution.
+
+Check the job summary for rows marked **Review**. A disagreement or incomplete observation produces a warning. Each sample runs in a separate process on a scheduler-selected core. A successful sample cannot establish support on every processor, and an instruction can execute without returning entropy. These diagnostics never enable a runtime source.
+
+Run `./gradlew checkReleaseJars` to verify packaging. This check also runs during `check` and before Maven publication. It checks the native files allowed in the core and source archives and rejects CI diagnostics in binary, sources, Javadoc and Dokka JARs. The Windows ARM64 runtime probe belongs in the core JAR. The independent instruction diagnostic belongs only in the CI test bundle.
 
 ### Packaged platform tests
 
@@ -238,7 +244,7 @@ Compare the same `ConstructionBenchmark.configured` policy with one and eight wo
 
 Use `FallbackBenchmark.construct` to measure selection when native access is disabled. It sets its own fork arguments and verifies that AUTO and FAST reach the JDK after the expected rejections. Keep forking enabled. `NativeInitializationBenchmark.discover` takes one cold discovery sample per fresh JVM. Keep its default zero warmups and single iteration. This includes verification, extraction and linking. Process startup and shutdown are excluded.
 
-`NativeReentryBenchmark.load` compares plain and recursive status lookups through the same isolated class loader. Keep one cold sample per fork. Verify that the logs show one helper read in both modes. Compare timings within this benchmark because its loader differs from the default loader.
+`NativeReentryBenchmark.load` compares plain and recursive status lookups through the same isolated class loader. Keep one cold sample per fork. Verify that the logs show one library read in both modes, plus one probe read on Windows ARM64. Compare timings within this benchmark because its loader differs from the default loader.
 
 `HardwareBenchmark.word` measures warmed direct hardware calls. It requires RDRAND on x86-64 or RNDR on AArch64 and native access. Use `CpuReentryTest` to exercise recursive and concurrent first access separately.
 

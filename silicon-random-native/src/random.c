@@ -62,31 +62,11 @@ static int draw(int source, word *out) {
     return ok;
 }
 #elif defined(__aarch64__)
-static int draw(int source, word *out) {
-    int ok;
-    if (source == 4)
-        __asm__ volatile ("mrs %0, S3_3_C2_C4_1; cset %w1, ne" : "=&r"(*out), "=r"(ok) :: "cc");
-    else if (source == 8)
-        __asm__ volatile ("mrs %0, S3_3_C2_C4_0; cset %w1, ne" : "=&r"(*out), "=r"(ok) :: "cc");
-    else return 0;
-    return ok;
-}
+#include "arm.h"
 API int sr_features(void *info) {
     (void)info;
-#if defined(_WIN32)
-    // Windows lacks a portable PF_* flag for FEAT_RNG. Guard the feature
-    // probe with structured exception handling, independent of entropy readiness.
-    __try {
-        word ignored;
-        draw(8, &ignored);
-        return 12;
-    } __except (1) {
-        return 0;
-    }
-#else
-    // The Java side checks AT_HWCAP2 or the Darwin capability sysctl.
+    // Java checks OS flags or runs the isolated Windows probe before enabling reads.
     return 0;
-#endif
 }
 #else
 #error unsupported processor

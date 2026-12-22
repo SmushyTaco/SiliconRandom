@@ -35,7 +35,8 @@ class NativeImageTest {
     void everyTargetMatchesItsCompiledMetadataAndPublishedChecksum() throws Exception {
         assertEquals(
                 Set.of(
-                        "windows-x86_64", "windows-aarch64", "macos-x86_64", "macos-aarch64",
+                        "windows-x86_64", "windows-aarch64", "windows-aarch64-probe",
+                        "macos-x86_64", "macos-aarch64",
                         "linux-x86_64", "linux-aarch64", "freebsd-x86_64", "freebsd-aarch64"),
                 NativeDigests.IMAGES.keySet());
         for (var entry : NativeDigests.IMAGES.entrySet()) {

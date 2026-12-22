@@ -43,10 +43,29 @@ jobs:
           "$bin/clang" --version
           "$bin/ld.lld" --version
           echo "$bin" >> "$GITHUB_PATH"
+      - name: Test Windows ARM64 probe decisions with simulated processor groups
+        run: |
+          clang -std=c17 -Wall -Wextra -Werror silicon-random-native/src/test/windows-coverage.c -o "$RUNNER_TEMP/coverage-test"
+          "$RUNNER_TEMP/coverage-test"
       - name: Test, generate documentation and stage all publications locally
         run: bash ./gradlew build preparePlatformTests publishAllPublicationsToStagingRepository
       - name: Test staged JARs with Java, Kotlin, JPMS, ServiceLoader and jlink
         run: bash ./gradlew :silicon-random-consumers:check
+      - name: Prepare CI-only instruction diagnostics
+        shell: bash
+        run: |
+          cp silicon-random-native/src/test/ci-rng.{c,sh} build/platform-tests/
+          cd "$RUNNER_TEMP"
+          printf '%s\n' 'LIBRARY kernel32.dll' EXPORTS GetEnvironmentVariableA SetErrorMode ExitProcess > kernel32.def
+          for arch in x86_64 aarch64; do
+            machine=x64
+            if [[ "$arch" == aarch64 ]]; then machine=arm64; fi
+            clang --target="$arch-pc-windows-msvc" -ffreestanding -fno-stack-protector -O2 -Wall -Wextra -Werror \
+              -c "$GITHUB_WORKSPACE/build/platform-tests/ci-rng.c" -o ci-rng.o
+            lld-link /lib "/machine:$machine" /def:kernel32.def /out:kernel32.lib
+            lld-link /entry:probe /subsystem:windows /nodefaultlib ci-rng.o kernel32.lib \
+              "/out:$GITHUB_WORKSPACE/build/platform-tests/ci-rng-$arch.exe"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: native-resources
@@ -63,6 +82,22 @@ jobs:
           name: maven-staging
           path: build/staging/
           if-no-files-found: error
+      - name: Compare Linux x64 instruction support
+        working-directory: build/platform-tests
+        timeout-minutes: 2
+        continue-on-error: true
+        run: sh ci-rng.sh
+      - name: Upload JUnit reports and JVM crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-ubuntu-26.04-${{ github.run_attempt }}
+          path: |
+            **/build/test-results/**/TEST-*.xml
+            **/build/reports/tests/**
+            **/hs_err_pid*.log
+          if-no-files-found: warn
+          retention-days: 7
 
   platform:
     needs: build
@@ -86,9 +121,30 @@ jobs:
         with:
           name: native-resources
           path: silicon-random-native/build/resources
+      - uses: actions/download-artifact@v8
+        with:
+          name: platform-tests
+          path: platform-tests
+      - name: Compare advertised, detected and executed instructions
+        working-directory: platform-tests
+        shell: bash
+        timeout-minutes: 2
+        continue-on-error: true
+        run: sh ci-rng.sh
       - name: Test the same native binaries on the target JVM
         shell: bash
         run: bash ./gradlew test -x :silicon-random-native:compileNatives --no-build-cache
+      - name: Upload JUnit reports and JVM crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-${{ matrix.os }}-${{ github.run_attempt }}
+          path: |
+            **/build/test-results/**/TEST-*.xml
+            **/build/reports/tests/**
+            **/hs_err_pid*.log
+          if-no-files-found: warn
+          retention-days: 7
 
   windows-arm64:
     name: Windows ARM64
@@ -105,13 +161,30 @@ jobs:
         with:
           name: platform-tests
           path: platform-tests
+      - name: Compare Windows ARM64 detection with isolated instruction samples
+        working-directory: platform-tests
+        shell: bash
+        timeout-minutes: 2
+        continue-on-error: true
+        run: sh ci-rng.sh
       - name: Run the packaged JUnit suite on native Windows ARM64
         working-directory: platform-tests
         shell: pwsh
         run: >-
-          java '-Dsiliconrandom.test.platform=WINDOWS/AARCH64' --enable-native-access=ALL-UNNAMED
+          java '-Dsiliconrandom.test.platform=WINDOWS/AARCH64' '-XX:ErrorFile=hs_err_pid%p.log'
+          --enable-native-access=ALL-UNNAMED
           -cp 'tests;lib/*' org.junit.platform.console.ConsoleLauncher execute
-          --scan-class-path=tests --fail-if-no-tests --disable-ansi-colors
+          --scan-class-path=tests --fail-if-no-tests --disable-ansi-colors --reports-dir=reports
+      - name: Upload JUnit reports and JVM crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-windows-arm64-${{ github.run_attempt }}
+          path: |
+            platform-tests/reports/*.xml
+            platform-tests/**/hs_err_pid*.log
+          if-no-files-found: warn
+          retention-days: 7
 
   freebsd:
     name: FreeBSD 15.2 (${{ matrix.arch }})
@@ -135,7 +208,7 @@ jobs:
         with:
           release: '15.2'
           arch: ${{ matrix.arch }}
-          copyback: false
+          copyback: true
           prepare: |
             set -eu
             ASSUME_ALWAYS_YES=yes pkg install -y openjdk25
@@ -144,7 +217,29 @@ jobs:
             cd platform-tests
             java=/usr/local/openjdk25/bin/java
             "$java" -version
+            # Let the VM sync diagnostics back before failing the host step.
+            ulimit -c 0
+            JAVA="$java" sh ci-rng.sh guest || echo "Instruction diagnostic failed"
+            status=0
             "$java" -Dsiliconrandom.test.platform=FREEBSD/${{ matrix.jvm }} \
+              -XX:ErrorFile=hs_err_pid%p.log \
               --enable-native-access=ALL-UNNAMED -cp 'tests:lib/*' \
               org.junit.platform.console.ConsoleLauncher execute \
-              --scan-class-path=tests --fail-if-no-tests --disable-ansi-colors
+              --scan-class-path=tests --fail-if-no-tests --disable-ansi-colors \
+              --reports-dir=reports || status=$?
+            printf '%s\n' "$status" > junit-exit-code
+      - name: Publish FreeBSD instruction observations
+        working-directory: platform-tests
+        run: sh ci-rng.sh report
+      - name: Check the FreeBSD JUnit exit code
+        run: exit "$(cat platform-tests/junit-exit-code)"
+      - name: Upload JUnit reports and JVM crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-freebsd-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: |
+            platform-tests/reports/*.xml
+            platform-tests/**/hs_err_pid*.log
+          if-no-files-found: warn
+          retention-days: 7

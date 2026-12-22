@@ -73,8 +73,18 @@ final class NativeFiles {
     }
 
     static Path extract(Path root, OperatingSystem os, byte[] image) throws IOException {
+        return extract(root, os, image, System.mapLibraryName("silicon"));
+    }
+
+    /** Writes a verified probe in a fresh directory, separate from the long-lived DLL. */
+    static Path extractProbe(Path root, byte[] image) throws IOException {
+        return extract(root, OperatingSystem.WINDOWS, image, "silicon-probe.exe");
+    }
+
+    private static Path extract(Path root, OperatingSystem os, byte[] image, String name)
+            throws IOException {
         Path dir = createDirectory(root, os);
-        Path path = dir.resolve(System.mapLibraryName("silicon"));
+        Path path = dir.resolve(name);
         try {
             return Files.write(path, image, StandardOpenOption.CREATE_NEW);
         } catch (IOException failure) {

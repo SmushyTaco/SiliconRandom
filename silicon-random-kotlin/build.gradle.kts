@@ -32,6 +32,10 @@ dependencies {
     testImplementation(kotlin("test-junit5"))
 }
 
+// Maven uses the Java component's sourcesJar, which includes Kotlin and module-info.java.
+// Avoid a second archive task writing to the same release path.
+tasks.named("kotlinSourcesJar") { enabled = false }
+
 // Compile the descriptor against the Kotlin classes that will share its JAR.
 tasks.compileJava {
     val classes = tasks.compileKotlin.flatMap { it.destinationDirectory }
