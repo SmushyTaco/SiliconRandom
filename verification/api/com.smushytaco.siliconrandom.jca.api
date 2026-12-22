@@ -1,0 +1,54 @@
+module com.smushytaco.siliconrandom.jca
+exports com.smushytaco.siliconrandom.jca
+requires [TRANSITIVE] com.smushytaco.siliconrandom
+requires [MANDATED] java.base
+requires [TRANSITIVE, STATIC] org.jspecify
+provides java.security.Provider with [com.smushytaco.siliconrandom.jca.SiliconRandomProvider]
+public final class com.smushytaco.siliconrandom.jca.SiliconRandomProvider extends java.security.Provider {
+  public static final java.lang.String NAME = "SiliconRandom";
+    descriptor: Ljava/lang/String;
+  public static final java.lang.String ALGORITHM = "SiliconDRBG";
+    descriptor: Ljava/lang/String;
+  public com.smushytaco.siliconrandom.jca.SiliconRandomProvider();
+    descriptor: ()V
+}
+public final class com.smushytaco.siliconrandom.jca.SiliconSecureRandom extends java.security.SecureRandom {
+  public void setSeed(long);
+    descriptor: (J)V
+
+  public boolean nextBoolean();
+    descriptor: ()Z
+
+  public float nextFloat();
+    descriptor: ()F
+
+  public int nextInt();
+    descriptor: ()I
+
+  public int nextInt(int);
+    descriptor: (I)I
+
+  public long nextLong();
+    descriptor: ()J
+
+  public double nextDouble();
+    descriptor: ()D
+
+  public double nextGaussian();
+    descriptor: ()D
+
+  public java.lang.String getAlgorithm();
+    descriptor: ()Ljava/lang/String;
+
+  public static java.security.SecureRandom create();
+    descriptor: ()Ljava/security/SecureRandom;
+
+  public static java.security.SecureRandom create(com.smushytaco.siliconrandom.config.RandomConfig);
+    descriptor: (Lcom/smushytaco/siliconrandom/config/RandomConfig;)Ljava/security/SecureRandom;
+
+  public static java.security.SecureRandom hardwareSeeded();
+    descriptor: ()Ljava/security/SecureRandom;
+
+  public static java.security.SecureRandom osSeeded();
+    descriptor: ()Ljava/security/SecureRandom;
+}

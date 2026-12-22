@@ -1,0 +1,865 @@
+module com.smushytaco.siliconrandom
+exports com.smushytaco.siliconrandom
+exports com.smushytaco.siliconrandom.config
+exports com.smushytaco.siliconrandom.exception
+exports com.smushytaco.siliconrandom.listener
+exports com.smushytaco.siliconrandom.platform
+exports com.smushytaco.siliconrandom.report
+requires [MANDATED] java.base
+requires [STATIC] jdk.jfr
+requires [TRANSITIVE, STATIC] org.jspecify
+public final class com.smushytaco.siliconrandom.Capabilities {
+  public boolean retryCpuDiscovery();
+    descriptor: ()Z
+
+  public com.smushytaco.siliconrandom.platform.Architecture architecture();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/Architecture;
+
+  public com.smushytaco.siliconrandom.platform.OperatingSystem operatingSystem();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+
+  public java.lang.String cpuVendor();
+    descriptor: ()Ljava/lang/String;
+
+  public java.util.Optional<java.lang.String> cpuModel();
+    descriptor: ()Ljava/util/Optional;
+
+  public boolean nativeAccessEnabled();
+    descriptor: ()Z
+
+  public boolean nativeLibraryLoaded();
+    descriptor: ()Z
+
+  public boolean rdrand();
+    descriptor: ()Z
+
+  public boolean rdseed();
+    descriptor: ()Z
+
+  public boolean rndr();
+    descriptor: ()Z
+
+  public boolean rndrrs();
+    descriptor: ()Z
+
+  public boolean supports(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Z
+
+  public boolean available(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Z
+
+  public java.util.Set<com.smushytaco.siliconrandom.Source> availableSources();
+    descriptor: ()Ljava/util/Set;
+
+  public java.util.Set<com.smushytaco.siliconrandom.Source> hardwareSources();
+    descriptor: ()Ljava/util/Set;
+
+  public com.smushytaco.siliconrandom.platform.SourceInfo info(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Lcom/smushytaco/siliconrandom/platform/SourceInfo;
+
+  public java.util.Map<com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.platform.SourceInfo> sources();
+    descriptor: ()Ljava/util/Map;
+
+  public java.util.Optional<com.smushytaco.siliconrandom.Source> preferredHardwareSource();
+    descriptor: ()Ljava/util/Optional;
+}
+public final class com.smushytaco.siliconrandom.Hardware {
+  public static long rdrand();
+    descriptor: ()J
+
+  public static java.util.OptionalLong tryRdrand();
+    descriptor: ()Ljava/util/OptionalLong;
+
+  public static long rdseed();
+    descriptor: ()J
+
+  public static java.util.OptionalLong tryRdseed();
+    descriptor: ()Ljava/util/OptionalLong;
+
+  public static long rndr();
+    descriptor: ()J
+
+  public static java.util.OptionalLong tryRndr();
+    descriptor: ()Ljava/util/OptionalLong;
+
+  public static long rndrrs();
+    descriptor: ()J
+
+  public static java.util.OptionalLong tryRndrrs();
+    descriptor: ()Ljava/util/OptionalLong;
+
+  public static boolean supports(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Z
+
+  public static com.smushytaco.siliconrandom.Capabilities capabilities();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Capabilities;
+}
+public final class com.smushytaco.siliconrandom.SiliconRandom implements java.util.random.RandomGenerator {
+  public static com.smushytaco.siliconrandom.SiliconRandom auto();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom hardware();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom freshEntropy();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom fast();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom os();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom jdk();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom require(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom prefer(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.Source...);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;[Lcom/smushytaco/siliconrandom/Source;)Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom create(com.smushytaco.siliconrandom.config.RandomConfig);
+    descriptor: (Lcom/smushytaco/siliconrandom/config/RandomConfig;)Lcom/smushytaco/siliconrandom/SiliconRandom;
+
+  public static com.smushytaco.siliconrandom.SiliconRandom$Builder builder();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public static com.smushytaco.siliconrandom.Capabilities capabilities();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Capabilities;
+
+  public static boolean supports(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Z
+
+  public static java.util.Set<com.smushytaco.siliconrandom.Source> availableSources();
+    descriptor: ()Ljava/util/Set;
+
+  public static java.util.Optional<com.smushytaco.siliconrandom.SiliconRandom> tryCreate(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Ljava/util/Optional;
+
+  public com.smushytaco.siliconrandom.Source source();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+
+  public com.smushytaco.siliconrandom.Source preferredSource();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+
+  public com.smushytaco.siliconrandom.Source activeSource();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+
+  public java.util.Set<com.smushytaco.siliconrandom.Source> sourcesUsed();
+    descriptor: ()Ljava/util/Set;
+
+  public com.smushytaco.siliconrandom.SourceType sourceType();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SourceType;
+
+  public com.smushytaco.siliconrandom.platform.SourceInfo sourceInfo();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/SourceInfo;
+
+  public com.smushytaco.siliconrandom.config.RandomConfig configuration();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public com.smushytaco.siliconrandom.report.SelectionReport selectionReport();
+    descriptor: ()Lcom/smushytaco/siliconrandom/report/SelectionReport;
+
+  public boolean isHardwareBacked();
+    descriptor: ()Z
+
+  public boolean usedFallback();
+    descriptor: ()Z
+
+  public com.smushytaco.siliconrandom.report.RandomStatistics statistics();
+    descriptor: ()Lcom/smushytaco/siliconrandom/report/RandomStatistics;
+
+  public com.smushytaco.siliconrandom.report.HealthReport probe();
+    descriptor: ()Lcom/smushytaco/siliconrandom/report/HealthReport;
+
+  public java.util.Set<com.smushytaco.siliconrandom.Source> nextBytesWithSources(byte[]);
+    descriptor: ([B)Ljava/util/Set;
+
+  public com.smushytaco.siliconrandom.report.GenerationReport generate(byte[]);
+    descriptor: ([B)Lcom/smushytaco/siliconrandom/report/GenerationReport;
+
+  public com.smushytaco.siliconrandom.report.GenerationReport generate(byte[], int, int);
+    descriptor: ([BII)Lcom/smushytaco/siliconrandom/report/GenerationReport;
+
+  public com.smushytaco.siliconrandom.report.GenerationReport generate(java.nio.ByteBuffer);
+    descriptor: (Ljava/nio/ByteBuffer;)Lcom/smushytaco/siliconrandom/report/GenerationReport;
+
+  public com.smushytaco.siliconrandom.report.GenerationReport generate(java.lang.foreign.MemorySegment);
+    descriptor: (Ljava/lang/foreign/MemorySegment;)Lcom/smushytaco/siliconrandom/report/GenerationReport;
+
+  public byte nextByte();
+    descriptor: ()B
+
+  public short nextShort();
+    descriptor: ()S
+
+  public char nextChar();
+    descriptor: ()C
+
+  public int nextUnsignedByte();
+    descriptor: ()I
+
+  public int nextUnsignedShort();
+    descriptor: ()I
+
+  public long nextUnsignedInt();
+    descriptor: ()J
+
+  public long nextLong();
+    descriptor: ()J
+
+  public void nextBytes(byte[]);
+    descriptor: ([B)V
+
+  public byte[] bytes(int);
+    descriptor: (I)[B
+
+  public void nextBytes(byte[], int, int);
+    descriptor: ([BII)V
+
+  public void nextBytes(java.nio.ByteBuffer);
+    descriptor: (Ljava/nio/ByteBuffer;)V
+
+  public void nextBytes(java.lang.foreign.MemorySegment);
+    descriptor: (Ljava/lang/foreign/MemorySegment;)V
+
+  public void nextBytes(java.lang.foreign.MemorySegment, long, long);
+    descriptor: (Ljava/lang/foreign/MemorySegment;JJ)V
+
+  public java.util.UUID nextUUID();
+    descriptor: ()Ljava/util/UUID;
+
+  public java.math.BigInteger nextBigInteger(int);
+    descriptor: (I)Ljava/math/BigInteger;
+
+  public java.math.BigInteger nextBigInteger(java.math.BigInteger);
+    descriptor: (Ljava/math/BigInteger;)Ljava/math/BigInteger;
+
+  public java.math.BigInteger nextBigInteger(java.math.BigInteger, java.math.BigInteger);
+    descriptor: (Ljava/math/BigInteger;Ljava/math/BigInteger;)Ljava/math/BigInteger;
+}
+public final class com.smushytaco.siliconrandom.SiliconRandom$Builder {
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder(com.smushytaco.siliconrandom.config.RandomConfig);
+    descriptor: (Lcom/smushytaco/siliconrandom/config/RandomConfig;)V
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder sources(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.Source...);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;[Lcom/smushytaco/siliconrandom/Source;)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder sources(java.util.List<com.smushytaco.siliconrandom.Source>);
+    descriptor: (Ljava/util/List;)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder hardwareOnly();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder freshEntropyOnly();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder fast();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder dynamicFallback(boolean);
+    descriptor: (Z)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder maxRetries(int);
+    descriptor: (I)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder retryTimeout(java.time.Duration);
+    descriptor: (Ljava/time/Duration;)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder retryStrategy(com.smushytaco.siliconrandom.config.RetryStrategy);
+    descriptor: (Lcom/smushytaco/siliconrandom/config/RetryStrategy;)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder statistics(boolean);
+    descriptor: (Z)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder probeOnCreation(boolean);
+    descriptor: (Z)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder startupCheck(com.smushytaco.siliconrandom.config.StartupCheck);
+    descriptor: (Lcom/smushytaco/siliconrandom/config/StartupCheck;)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder recoveryPolicy(com.smushytaco.siliconrandom.config.RecoveryPolicy);
+    descriptor: (Lcom/smushytaco/siliconrandom/config/RecoveryPolicy;)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder listener(com.smushytaco.siliconrandom.listener.RandomListener);
+    descriptor: (Lcom/smushytaco/siliconrandom/listener/RandomListener;)Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public com.smushytaco.siliconrandom.config.RandomConfig configuration();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public com.smushytaco.siliconrandom.SiliconRandom build();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom;
+}
+public final class com.smushytaco.siliconrandom.Source extends java.lang.Enum<com.smushytaco.siliconrandom.Source> {
+  public static final com.smushytaco.siliconrandom.Source RDSEED;
+    descriptor: Lcom/smushytaco/siliconrandom/Source;
+  public static final com.smushytaco.siliconrandom.Source RDRAND;
+    descriptor: Lcom/smushytaco/siliconrandom/Source;
+  public static final com.smushytaco.siliconrandom.Source RNDRRS;
+    descriptor: Lcom/smushytaco/siliconrandom/Source;
+  public static final com.smushytaco.siliconrandom.Source RNDR;
+    descriptor: Lcom/smushytaco/siliconrandom/Source;
+  public static final com.smushytaco.siliconrandom.Source OS;
+    descriptor: Lcom/smushytaco/siliconrandom/Source;
+  public static final com.smushytaco.siliconrandom.Source JDK;
+    descriptor: Lcom/smushytaco/siliconrandom/Source;
+  public static com.smushytaco.siliconrandom.Source[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/Source;
+
+  public static com.smushytaco.siliconrandom.Source valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/Source;
+
+  public com.smushytaco.siliconrandom.SourceType type();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SourceType;
+
+  public boolean isHardware();
+    descriptor: ()Z
+
+  public boolean requiresNativeAccess();
+    descriptor: ()Z
+
+  public boolean isAvailable();
+    descriptor: ()Z
+
+  public com.smushytaco.siliconrandom.platform.SourceInfo info();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/SourceInfo;
+}
+public final class com.smushytaco.siliconrandom.SourceType extends java.lang.Enum<com.smushytaco.siliconrandom.SourceType> {
+  public static final com.smushytaco.siliconrandom.SourceType CONDITIONED_ENTROPY;
+    descriptor: Lcom/smushytaco/siliconrandom/SourceType;
+  public static final com.smushytaco.siliconrandom.SourceType RESEEDED_HARDWARE_DRBG;
+    descriptor: Lcom/smushytaco/siliconrandom/SourceType;
+  public static final com.smushytaco.siliconrandom.SourceType HARDWARE_DRBG;
+    descriptor: Lcom/smushytaco/siliconrandom/SourceType;
+  public static final com.smushytaco.siliconrandom.SourceType OPERATING_SYSTEM;
+    descriptor: Lcom/smushytaco/siliconrandom/SourceType;
+  public static final com.smushytaco.siliconrandom.SourceType JVM;
+    descriptor: Lcom/smushytaco/siliconrandom/SourceType;
+  public static com.smushytaco.siliconrandom.SourceType[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/SourceType;
+
+  public static com.smushytaco.siliconrandom.SourceType valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/SourceType;
+}
+public final class com.smushytaco.siliconrandom.config.RandomConfig extends java.lang.Record {
+  public com.smushytaco.siliconrandom.config.RandomConfig(java.util.List<com.smushytaco.siliconrandom.Source>, int, com.smushytaco.siliconrandom.config.RetryStrategy, java.time.Duration, boolean, boolean, boolean);
+    descriptor: (Ljava/util/List;ILcom/smushytaco/siliconrandom/config/RetryStrategy;Ljava/time/Duration;ZZZ)V
+
+  public com.smushytaco.siliconrandom.config.RandomConfig(java.util.List<com.smushytaco.siliconrandom.Source>, int, com.smushytaco.siliconrandom.config.RetryStrategy, java.time.Duration, boolean, boolean);
+    descriptor: (Ljava/util/List;ILcom/smushytaco/siliconrandom/config/RetryStrategy;Ljava/time/Duration;ZZ)V
+
+  public com.smushytaco.siliconrandom.config.RandomConfig(java.util.List<com.smushytaco.siliconrandom.Source>, int, com.smushytaco.siliconrandom.config.RetryStrategy, java.time.Duration, boolean, com.smushytaco.siliconrandom.config.StartupCheck, boolean, com.smushytaco.siliconrandom.config.RecoveryPolicy);
+    descriptor: (Ljava/util/List;ILcom/smushytaco/siliconrandom/config/RetryStrategy;Ljava/time/Duration;ZLcom/smushytaco/siliconrandom/config/StartupCheck;ZLcom/smushytaco/siliconrandom/config/RecoveryPolicy;)V
+
+  public boolean probeOnCreation();
+    descriptor: ()Z
+
+  public static com.smushytaco.siliconrandom.config.RandomConfig pinned(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public static com.smushytaco.siliconrandom.config.RandomConfig defaults();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public static com.smushytaco.siliconrandom.config.RandomConfig hardwareOnly();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public static com.smushytaco.siliconrandom.config.RandomConfig freshEntropyOnly();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public static com.smushytaco.siliconrandom.config.RandomConfig fast();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public static com.smushytaco.siliconrandom.config.RandomConfig operatingSystem();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RandomConfig;
+
+  public com.smushytaco.siliconrandom.SiliconRandom$Builder toBuilder();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SiliconRandom$Builder;
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public java.util.List<com.smushytaco.siliconrandom.Source> sources();
+    descriptor: ()Ljava/util/List;
+
+  public int maxRetries();
+    descriptor: ()I
+
+  public com.smushytaco.siliconrandom.config.RetryStrategy retryStrategy();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+
+  public java.time.Duration retryTimeout();
+    descriptor: ()Ljava/time/Duration;
+
+  public boolean statisticsEnabled();
+    descriptor: ()Z
+
+  public com.smushytaco.siliconrandom.config.StartupCheck startupCheck();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/StartupCheck;
+
+  public boolean dynamicFallback();
+    descriptor: ()Z
+
+  public com.smushytaco.siliconrandom.config.RecoveryPolicy recoveryPolicy();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RecoveryPolicy;
+}
+public final class com.smushytaco.siliconrandom.config.RecoveryPolicy extends java.lang.Record {
+  public com.smushytaco.siliconrandom.config.RecoveryPolicy(int, int, java.time.Duration);
+    descriptor: (IILjava/time/Duration;)V
+
+  public static com.smushytaco.siliconrandom.config.RecoveryPolicy defaults();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RecoveryPolicy;
+
+  public static com.smushytaco.siliconrandom.config.RecoveryPolicy$Builder builder();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RecoveryPolicy$Builder;
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public int initialBytes();
+    descriptor: ()I
+
+  public int maximumBytes();
+    descriptor: ()I
+
+  public java.time.Duration maximumDelay();
+    descriptor: ()Ljava/time/Duration;
+}
+public final class com.smushytaco.siliconrandom.config.RecoveryPolicy$Builder {
+  public com.smushytaco.siliconrandom.config.RecoveryPolicy$Builder initialBytes(int);
+    descriptor: (I)Lcom/smushytaco/siliconrandom/config/RecoveryPolicy$Builder;
+
+  public com.smushytaco.siliconrandom.config.RecoveryPolicy$Builder maximumBytes(int);
+    descriptor: (I)Lcom/smushytaco/siliconrandom/config/RecoveryPolicy$Builder;
+
+  public com.smushytaco.siliconrandom.config.RecoveryPolicy$Builder maximumDelay(java.time.Duration);
+    descriptor: (Ljava/time/Duration;)Lcom/smushytaco/siliconrandom/config/RecoveryPolicy$Builder;
+
+  public com.smushytaco.siliconrandom.config.RecoveryPolicy build();
+    descriptor: ()Lcom/smushytaco/siliconrandom/config/RecoveryPolicy;
+}
+public final class com.smushytaco.siliconrandom.config.RetryStrategy extends java.lang.Enum<com.smushytaco.siliconrandom.config.RetryStrategy> {
+  public static final com.smushytaco.siliconrandom.config.RetryStrategy IMMEDIATE;
+    descriptor: Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+  public static final com.smushytaco.siliconrandom.config.RetryStrategy SPIN_WAIT;
+    descriptor: Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+  public static final com.smushytaco.siliconrandom.config.RetryStrategy YIELD;
+    descriptor: Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+  public static final com.smushytaco.siliconrandom.config.RetryStrategy BACKOFF;
+    descriptor: Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+  public static final com.smushytaco.siliconrandom.config.RetryStrategy ADAPTIVE;
+    descriptor: Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+  public static com.smushytaco.siliconrandom.config.RetryStrategy[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+
+  public static com.smushytaco.siliconrandom.config.RetryStrategy valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+}
+public final class com.smushytaco.siliconrandom.config.StartupCheck extends java.lang.Enum<com.smushytaco.siliconrandom.config.StartupCheck> {
+  public static final com.smushytaco.siliconrandom.config.StartupCheck NONE;
+    descriptor: Lcom/smushytaco/siliconrandom/config/StartupCheck;
+  public static final com.smushytaco.siliconrandom.config.StartupCheck BASIC;
+    descriptor: Lcom/smushytaco/siliconrandom/config/StartupCheck;
+  public static final com.smushytaco.siliconrandom.config.StartupCheck EXTENDED;
+    descriptor: Lcom/smushytaco/siliconrandom/config/StartupCheck;
+  public static com.smushytaco.siliconrandom.config.StartupCheck[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/config/StartupCheck;
+
+  public static com.smushytaco.siliconrandom.config.StartupCheck valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/config/StartupCheck;
+}
+public class com.smushytaco.siliconrandom.exception.GenerationTimeoutException extends com.smushytaco.siliconrandom.exception.RandomGenerationException {
+  public com.smushytaco.siliconrandom.exception.GenerationTimeoutException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.HardwareFailureException extends com.smushytaco.siliconrandom.exception.RandomGenerationException {
+  public com.smushytaco.siliconrandom.exception.HardwareFailureException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.NativeAccessException extends com.smushytaco.siliconrandom.exception.NativeBackendException {
+  public com.smushytaco.siliconrandom.exception.NativeAccessException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.NativeBackendException extends com.smushytaco.siliconrandom.exception.SourceUnavailableException {
+}
+public final class com.smushytaco.siliconrandom.exception.NativeLibraryIntegrityException extends com.smushytaco.siliconrandom.exception.NativeLibraryLoadException {
+  public com.smushytaco.siliconrandom.exception.NativeLibraryIntegrityException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.NativeLibraryLoadException extends com.smushytaco.siliconrandom.exception.NativeBackendException {
+  public com.smushytaco.siliconrandom.exception.NativeLibraryLoadException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public final class com.smushytaco.siliconrandom.exception.NativeRandomException extends com.smushytaco.siliconrandom.exception.RandomGenerationException {
+  public com.smushytaco.siliconrandom.exception.NativeRandomException(java.lang.String, int, java.lang.String);
+    descriptor: (Ljava/lang/String;ILjava/lang/String;)V
+
+  public java.lang.String operation();
+    descriptor: ()Ljava/lang/String;
+
+  public int errorCode();
+    descriptor: ()I
+}
+public class com.smushytaco.siliconrandom.exception.NoAvailableSourceException extends com.smushytaco.siliconrandom.exception.SourceUnavailableException {
+  public com.smushytaco.siliconrandom.exception.NoAvailableSourceException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.RandomGenerationException extends com.smushytaco.siliconrandom.exception.SiliconRandomException {
+  public com.smushytaco.siliconrandom.exception.RandomGenerationException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.RetryLimitExceededException extends com.smushytaco.siliconrandom.exception.RandomGenerationException {
+  public com.smushytaco.siliconrandom.exception.RetryLimitExceededException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public abstract class com.smushytaco.siliconrandom.exception.SiliconRandomException extends java.lang.RuntimeException {
+  public com.smushytaco.siliconrandom.Source source();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+}
+public class com.smushytaco.siliconrandom.exception.SourceUnavailableException extends com.smushytaco.siliconrandom.exception.SiliconRandomException {
+  public com.smushytaco.siliconrandom.exception.SourceUnavailableException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public final class com.smushytaco.siliconrandom.exception.StartupCheckException extends com.smushytaco.siliconrandom.exception.RandomGenerationException {
+  public com.smushytaco.siliconrandom.exception.StartupCheckException(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)V
+}
+public class com.smushytaco.siliconrandom.exception.UnsupportedArchitectureException extends com.smushytaco.siliconrandom.exception.SourceUnavailableException {
+  public com.smushytaco.siliconrandom.exception.UnsupportedArchitectureException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.UnsupportedInstructionException extends com.smushytaco.siliconrandom.exception.SourceUnavailableException {
+  public com.smushytaco.siliconrandom.exception.UnsupportedInstructionException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public class com.smushytaco.siliconrandom.exception.UnsupportedOperatingSystemException extends com.smushytaco.siliconrandom.exception.SourceUnavailableException {
+  public com.smushytaco.siliconrandom.exception.UnsupportedOperatingSystemException(com.smushytaco.siliconrandom.Source, java.lang.String);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Ljava/lang/String;)V
+}
+public interface com.smushytaco.siliconrandom.listener.RandomListener {
+  public default void onSourceSelected(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)V
+
+  public default void onSourceUnavailable(com.smushytaco.siliconrandom.platform.SourceInfo);
+    descriptor: (Lcom/smushytaco/siliconrandom/platform/SourceInfo;)V
+
+  public default void onFallback(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Lcom/smushytaco/siliconrandom/Source;)V
+
+  public default void onRecovery(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Lcom/smushytaco/siliconrandom/Source;)V
+
+  public default void onRetry(com.smushytaco.siliconrandom.Source, int);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;I)V
+
+  public default void onFailure(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.exception.RandomGenerationException);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Lcom/smushytaco/siliconrandom/exception/RandomGenerationException;)V
+}
+public final class com.smushytaco.siliconrandom.platform.Architecture extends java.lang.Enum<com.smushytaco.siliconrandom.platform.Architecture> {
+  public static final com.smushytaco.siliconrandom.platform.Architecture X86_64;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Architecture;
+  public static final com.smushytaco.siliconrandom.platform.Architecture AARCH64;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Architecture;
+  public static final com.smushytaco.siliconrandom.platform.Architecture X86;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Architecture;
+  public static final com.smushytaco.siliconrandom.platform.Architecture ARM;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Architecture;
+  public static final com.smushytaco.siliconrandom.platform.Architecture RISCV64;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Architecture;
+  public static final com.smushytaco.siliconrandom.platform.Architecture UNKNOWN;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Architecture;
+  public static com.smushytaco.siliconrandom.platform.Architecture[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/platform/Architecture;
+
+  public static com.smushytaco.siliconrandom.platform.Architecture valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/platform/Architecture;
+}
+public final class com.smushytaco.siliconrandom.platform.Availability extends java.lang.Enum<com.smushytaco.siliconrandom.platform.Availability> {
+  public static final com.smushytaco.siliconrandom.platform.Availability AVAILABLE;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability UNSUPPORTED_ARCHITECTURE;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability UNSUPPORTED_CPU;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability UNSUPPORTED_OS;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability NATIVE_ACCESS_DISABLED;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability NATIVE_LIBRARY_MISSING;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability NATIVE_INTEGRITY_FAILED;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability PROBE_FAILED;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability UNKNOWN;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static final com.smushytaco.siliconrandom.platform.Availability NATIVE_IO_FAILED;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Availability;
+  public static com.smushytaco.siliconrandom.platform.Availability[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/platform/Availability;
+
+  public static com.smushytaco.siliconrandom.platform.Availability valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/platform/Availability;
+}
+public final class com.smushytaco.siliconrandom.platform.Backend extends java.lang.Enum<com.smushytaco.siliconrandom.platform.Backend> {
+  public static final com.smushytaco.siliconrandom.platform.Backend FFM;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Backend;
+  public static final com.smushytaco.siliconrandom.platform.Backend JCA;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/Backend;
+  public static com.smushytaco.siliconrandom.platform.Backend[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/platform/Backend;
+
+  public static com.smushytaco.siliconrandom.platform.Backend valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/platform/Backend;
+}
+public final class com.smushytaco.siliconrandom.platform.OperatingSystem extends java.lang.Enum<com.smushytaco.siliconrandom.platform.OperatingSystem> {
+  public static final com.smushytaco.siliconrandom.platform.OperatingSystem WINDOWS;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+  public static final com.smushytaco.siliconrandom.platform.OperatingSystem LINUX;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+  public static final com.smushytaco.siliconrandom.platform.OperatingSystem MACOS;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+  public static final com.smushytaco.siliconrandom.platform.OperatingSystem FREEBSD;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+  public static final com.smushytaco.siliconrandom.platform.OperatingSystem OTHER;
+    descriptor: Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+  public static com.smushytaco.siliconrandom.platform.OperatingSystem[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+
+  public static com.smushytaco.siliconrandom.platform.OperatingSystem valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/platform/OperatingSystem;
+}
+public final class com.smushytaco.siliconrandom.platform.SourceInfo extends java.lang.Record {
+  public com.smushytaco.siliconrandom.platform.SourceInfo(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.SourceType, com.smushytaco.siliconrandom.platform.Availability, com.smushytaco.siliconrandom.platform.Backend, int, java.util.Optional<java.lang.String>);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Lcom/smushytaco/siliconrandom/SourceType;Lcom/smushytaco/siliconrandom/platform/Availability;Lcom/smushytaco/siliconrandom/platform/Backend;ILjava/util/Optional;)V
+
+  public boolean available();
+    descriptor: ()Z
+
+  public boolean hardwareBacked();
+    descriptor: ()Z
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public com.smushytaco.siliconrandom.Source source();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+
+  public com.smushytaco.siliconrandom.SourceType type();
+    descriptor: ()Lcom/smushytaco/siliconrandom/SourceType;
+
+  public com.smushytaco.siliconrandom.platform.Availability availability();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/Availability;
+
+  public com.smushytaco.siliconrandom.platform.Backend backend();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/Backend;
+
+  public int nativeWordSize();
+    descriptor: ()I
+
+  public java.util.Optional<java.lang.String> diagnostic();
+    descriptor: ()Ljava/util/Optional;
+}
+public final class com.smushytaco.siliconrandom.report.GenerationReport extends java.lang.Record {
+  public com.smushytaco.siliconrandom.report.GenerationReport(long, java.util.Map<com.smushytaco.siliconrandom.Source, java.lang.Long>, long, long, long, long, java.time.Duration);
+    descriptor: (JLjava/util/Map;JJJJLjava/time/Duration;)V
+
+  public long bytesFrom(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)J
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public long bytesGenerated();
+    descriptor: ()J
+
+  public java.util.Map<com.smushytaco.siliconrandom.Source, java.lang.Long> bytesBySource();
+    descriptor: ()Ljava/util/Map;
+
+  public long fallbackEvents();
+    descriptor: ()J
+
+  public long recoveryEvents();
+    descriptor: ()J
+
+  public long hardwareAttempts();
+    descriptor: ()J
+
+  public long hardwareRetries();
+    descriptor: ()J
+
+  public java.time.Duration generationTime();
+    descriptor: ()Ljava/time/Duration;
+}
+public final class com.smushytaco.siliconrandom.report.HealthReport extends java.lang.Record {
+  public com.smushytaco.siliconrandom.report.HealthReport(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.report.HealthStatus, java.time.Instant, long, long, java.time.Duration, java.util.Optional<java.lang.String>);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Lcom/smushytaco/siliconrandom/report/HealthStatus;Ljava/time/Instant;JJLjava/time/Duration;Ljava/util/Optional;)V
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public com.smushytaco.siliconrandom.Source source();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+
+  public com.smushytaco.siliconrandom.report.HealthStatus status();
+    descriptor: ()Lcom/smushytaco/siliconrandom/report/HealthStatus;
+
+  public java.time.Instant timestamp();
+    descriptor: ()Ljava/time/Instant;
+
+  public long successfulReads();
+    descriptor: ()J
+
+  public long failedReads();
+    descriptor: ()J
+
+  public java.time.Duration elapsed();
+    descriptor: ()Ljava/time/Duration;
+
+  public java.util.Optional<java.lang.String> diagnostic();
+    descriptor: ()Ljava/util/Optional;
+}
+public final class com.smushytaco.siliconrandom.report.HealthStatus extends java.lang.Enum<com.smushytaco.siliconrandom.report.HealthStatus> {
+  public static final com.smushytaco.siliconrandom.report.HealthStatus HEALTHY;
+    descriptor: Lcom/smushytaco/siliconrandom/report/HealthStatus;
+  public static final com.smushytaco.siliconrandom.report.HealthStatus DEGRADED;
+    descriptor: Lcom/smushytaco/siliconrandom/report/HealthStatus;
+  public static final com.smushytaco.siliconrandom.report.HealthStatus UNAVAILABLE;
+    descriptor: Lcom/smushytaco/siliconrandom/report/HealthStatus;
+  public static final com.smushytaco.siliconrandom.report.HealthStatus FAILED;
+    descriptor: Lcom/smushytaco/siliconrandom/report/HealthStatus;
+  public static com.smushytaco.siliconrandom.report.HealthStatus[] values();
+    descriptor: ()[Lcom/smushytaco/siliconrandom/report/HealthStatus;
+
+  public static com.smushytaco.siliconrandom.report.HealthStatus valueOf(java.lang.String);
+    descriptor: (Ljava/lang/String;)Lcom/smushytaco/siliconrandom/report/HealthStatus;
+}
+public final class com.smushytaco.siliconrandom.report.RandomStatistics extends java.lang.Record {
+  public com.smushytaco.siliconrandom.report.RandomStatistics(boolean, long, long, long, long, long, java.time.Duration, long, long, java.util.Map<com.smushytaco.siliconrandom.Source, java.lang.Long>);
+    descriptor: (ZJJJJJLjava/time/Duration;JJLjava/util/Map;)V
+
+  public long bytesFrom(com.smushytaco.siliconrandom.Source);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;)J
+
+  public double retryRate();
+    descriptor: ()D
+
+  public double failureRate();
+    descriptor: ()D
+
+  public double bytesPerSecond();
+    descriptor: ()D
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public boolean enabled();
+    descriptor: ()Z
+
+  public long bytesGenerated();
+    descriptor: ()J
+
+  public long generationRequests();
+    descriptor: ()J
+
+  public long hardwareAttempts();
+    descriptor: ()J
+
+  public long hardwareRetries();
+    descriptor: ()J
+
+  public long failedRequests();
+    descriptor: ()J
+
+  public java.time.Duration generationTime();
+    descriptor: ()Ljava/time/Duration;
+
+  public long fallbackEvents();
+    descriptor: ()J
+
+  public long recoveryEvents();
+    descriptor: ()J
+
+  public java.util.Map<com.smushytaco.siliconrandom.Source, java.lang.Long> bytesBySource();
+    descriptor: ()Ljava/util/Map;
+}
+public final class com.smushytaco.siliconrandom.report.SelectionAttempt extends java.lang.Record {
+  public com.smushytaco.siliconrandom.report.SelectionAttempt(com.smushytaco.siliconrandom.Source, com.smushytaco.siliconrandom.platform.Availability, java.util.Optional<java.lang.String>);
+    descriptor: (Lcom/smushytaco/siliconrandom/Source;Lcom/smushytaco/siliconrandom/platform/Availability;Ljava/util/Optional;)V
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public com.smushytaco.siliconrandom.Source source();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+
+  public com.smushytaco.siliconrandom.platform.Availability availability();
+    descriptor: ()Lcom/smushytaco/siliconrandom/platform/Availability;
+
+  public java.util.Optional<java.lang.String> diagnostic();
+    descriptor: ()Ljava/util/Optional;
+}
+public final class com.smushytaco.siliconrandom.report.SelectionReport extends java.lang.Record {
+  public com.smushytaco.siliconrandom.report.SelectionReport(java.util.List<com.smushytaco.siliconrandom.report.SelectionAttempt>, com.smushytaco.siliconrandom.Source, boolean);
+    descriptor: (Ljava/util/List;Lcom/smushytaco/siliconrandom/Source;Z)V
+
+  public final java.lang.String toString();
+    descriptor: ()Ljava/lang/String;
+
+  public final int hashCode();
+    descriptor: ()I
+
+  public final boolean equals(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public java.util.List<com.smushytaco.siliconrandom.report.SelectionAttempt> attempts();
+    descriptor: ()Ljava/util/List;
+
+  public com.smushytaco.siliconrandom.Source selectedSource();
+    descriptor: ()Lcom/smushytaco/siliconrandom/Source;
+
+  public boolean usedFallback();
+    descriptor: ()Z
+}

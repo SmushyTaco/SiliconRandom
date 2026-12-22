@@ -1,0 +1,49 @@
+public final class com/smushytaco/siliconrandom/kotlin/ExtensionsKt {
+	public static final fun asKotlinRandom (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lkotlin/random/Random;
+	public static final fun createOrNull (Lcom/smushytaco/siliconrandom/Source;)Lcom/smushytaco/siliconrandom/SiliconRandom;
+	public static final fun getActiveSource (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lcom/smushytaco/siliconrandom/Source;
+	public static final fun getHardwareBacked (Lcom/smushytaco/siliconrandom/SiliconRandom;)Z
+	public static final fun getPreferredSource (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lcom/smushytaco/siliconrandom/Source;
+	public static final fun getSource (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lcom/smushytaco/siliconrandom/Source;
+	public static final fun getSourceType (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lcom/smushytaco/siliconrandom/SourceType;
+	public static final fun getSourcesUsed (Lcom/smushytaco/siliconrandom/SiliconRandom;)Ljava/util/Set;
+	public static final fun getStatistics (Lcom/smushytaco/siliconrandom/SiliconRandom;)Lcom/smushytaco/siliconrandom/report/RandomStatistics;
+	public static final fun getUsedFallback (Lcom/smushytaco/siliconrandom/SiliconRandom;)Z
+	public static final fun nextInt (Lcom/smushytaco/siliconrandom/SiliconRandom;Lkotlin/ranges/IntRange;)I
+	public static final fun nextLong (Lcom/smushytaco/siliconrandom/SiliconRandom;Lkotlin/ranges/LongRange;)J
+	public static final fun nextUByte (Lcom/smushytaco/siliconrandom/SiliconRandom;)B
+	public static final fun nextUInt (Lcom/smushytaco/siliconrandom/SiliconRandom;)I
+	public static final fun nextUInt (Lcom/smushytaco/siliconrandom/SiliconRandom;Lkotlin/ranges/UIntRange;)I
+	public static final fun nextULong (Lcom/smushytaco/siliconrandom/SiliconRandom;)J
+	public static final fun nextULong (Lcom/smushytaco/siliconrandom/SiliconRandom;Lkotlin/ranges/ULongRange;)J
+	public static final fun nextUShort (Lcom/smushytaco/siliconrandom/SiliconRandom;)S
+	public static final fun siliconRandom (Lkotlin/jvm/functions/Function1;)Lcom/smushytaco/siliconrandom/SiliconRandom;
+	public static synthetic fun siliconRandom$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/smushytaco/siliconrandom/SiliconRandom;
+	public static final fun ubytes (Lcom/smushytaco/siliconrandom/SiliconRandom;I)[B
+}
+
+public final class com/smushytaco/siliconrandom/kotlin/SiliconRandomScope {
+	public final fun fast ()V
+	public final fun freshEntropyOnly ()V
+	public final fun getDynamicFallback ()Z
+	public final fun getListener ()Lcom/smushytaco/siliconrandom/listener/RandomListener;
+	public final fun getMaxRetries ()I
+	public final fun getProbeOnCreation ()Z
+	public final fun getRecoveryPolicy ()Lcom/smushytaco/siliconrandom/config/RecoveryPolicy;
+	public final fun getRetryStrategy ()Lcom/smushytaco/siliconrandom/config/RetryStrategy;
+	public final fun getRetryTimeout-UwyO8pc ()J
+	public final fun getStartupCheck ()Lcom/smushytaco/siliconrandom/config/StartupCheck;
+	public final fun getStatistics ()Z
+	public final fun hardwareOnly ()V
+	public final fun setDynamicFallback (Z)V
+	public final fun setListener (Lcom/smushytaco/siliconrandom/listener/RandomListener;)V
+	public final fun setMaxRetries (I)V
+	public final fun setProbeOnCreation (Z)V
+	public final fun setRecoveryPolicy (Lcom/smushytaco/siliconrandom/config/RecoveryPolicy;)V
+	public final fun setRetryStrategy (Lcom/smushytaco/siliconrandom/config/RetryStrategy;)V
+	public final fun setRetryTimeout-LRDsOJo (J)V
+	public final fun setStartupCheck (Lcom/smushytaco/siliconrandom/config/StartupCheck;)V
+	public final fun setStatistics (Z)V
+	public final fun sources (Lcom/smushytaco/siliconrandom/Source;[Lcom/smushytaco/siliconrandom/Source;)V
+}
+

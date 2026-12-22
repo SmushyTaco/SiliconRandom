@@ -1,0 +1,55 @@
+name: Publish Dokka to GitHub Pages
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Generate the combined core, JCA and Kotlin site
+        # The API reference only needs classes. The release build compiles all native resources.
+        run: bash ./gradlew :dokkaGenerateHtml -x :silicon-random-native:compileNatives
+      - name: Check the published modules
+        working-directory: build/dokka/html
+        run: |
+          test -s index.html
+          for module in silicon-random silicon-random-jca silicon-random-kotlin; do
+            test -s "$module/index.html"
+            grep -Fq "$module/index.html" index.html
+          done
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/dokka/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,150 @@
+name: Build SiliconRandom
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Install Clang and LLVM LLD
+        run: |
+          . /etc/os-release
+          codename=${VERSION_CODENAME:?Missing Ubuntu codename}
+          llvm=$(awk -F'"' '/^llvm = / {print $2}' gradle/libs.versions.toml)
+          [[ "$llvm" =~ ^[0-9]+$ ]]
+          curl -fsSL --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm.asc"
+          sudo install -D -m 0644 "$RUNNER_TEMP/llvm.asc" /etc/apt/keyrings/llvm.asc
+          sudo tee /etc/apt/sources.list.d/siliconrandom-llvm.sources >/dev/null <<EOF
+          Types: deb
+          URIs: https://apt.llvm.org/$codename/
+          Suites: llvm-toolchain-$codename-$llvm
+          Components: main
+          Signed-By: /etc/apt/keyrings/llvm.asc 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+          EOF
+
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y "clang-$llvm" "lld-$llvm" "llvm-$llvm"
+          bin="/usr/lib/llvm-$llvm/bin"
+          "$bin/clang" --version
+          "$bin/ld.lld" --version
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Test, generate documentation and stage all publications locally
+        run: bash ./gradlew build preparePlatformTests publishAllPublicationsToStagingRepository
+      - name: Test staged JARs with Java, Kotlin, JPMS, ServiceLoader and jlink
+        run: bash ./gradlew :silicon-random-consumers:check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-resources
+          path: silicon-random-native/build/resources/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: platform-tests
+          path: build/platform-tests/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maven-staging
+          path: build/staging/
+          if-no-files-found: error
+
+  platform:
+    needs: build
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04-arm, macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          architecture: ${{ (matrix.os == 'macos-15' || matrix.os == 'ubuntu-26.04-arm') && 'aarch64' || 'x64' }}
+          java-version: '25'
+          cache: gradle
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-resources
+          path: silicon-random-native/build/resources
+      - name: Test the same native binaries on the target JVM
+        shell: bash
+        run: bash ./gradlew test -x :silicon-random-native:compileNatives --no-build-cache
+
+  windows-arm64:
+    name: Windows ARM64
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          architecture: aarch64
+          java-version: '25'
+      - uses: actions/download-artifact@v8
+        with:
+          name: platform-tests
+          path: platform-tests
+      - name: Run the packaged JUnit suite on native Windows ARM64
+        working-directory: platform-tests
+        shell: pwsh
+        run: >-
+          java '-Dsiliconrandom.test.platform=WINDOWS/AARCH64' --enable-native-access=ALL-UNNAMED
+          -cp 'tests;lib/*' org.junit.platform.console.ConsoleLauncher execute
+          --scan-class-path=tests --fail-if-no-tests --disable-ansi-colors
+
+  freebsd:
+    name: FreeBSD 15.2 (${{ matrix.arch }})
+    needs: build
+    # The VM action runs both guests on x64 hosts, emulating the ARM64 guest.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, jvm: X86_64 }
+          - { arch: aarch64, jvm: AARCH64 }
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: platform-tests
+          path: platform-tests
+      - name: Run the packaged JUnit suite inside FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: '15.2'
+          arch: ${{ matrix.arch }}
+          copyback: false
+          prepare: |
+            set -eu
+            ASSUME_ALWAYS_YES=yes pkg install -y openjdk25
+          run: |
+            set -eu
+            cd platform-tests
+            java=/usr/local/openjdk25/bin/java
+            "$java" -version
+            "$java" -Dsiliconrandom.test.platform=FREEBSD/${{ matrix.jvm }} \
+              --enable-native-access=ALL-UNNAMED -cp 'tests:lib/*' \
+              org.junit.platform.console.ConsoleLauncher execute \
+              --scan-class-path=tests --fail-if-no-tests --disable-ansi-colors

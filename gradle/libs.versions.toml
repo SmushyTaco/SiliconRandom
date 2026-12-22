@@ -1,0 +1,53 @@
+[versions]
+##########################################################################
+# Plugins
+# Check this on https://kotlinlang.org/docs/releases.html
+kotlin = "2.5.0"
+# Check this on https://github.com/Kotlin/dokka/releases/latest/
+dokka = "2.2.0"
+# Check this on https://plugins.gradle.org/plugin/dev.yumi.gradle.licenser/
+yumiGradleLicenser = "4.0.0"
+##########################################################################
+# Java Configuration
+# JDK version for compiling and running the library.
+java = "25"
+# JDK version for the Gradle daemon. Run ./gradlew updateDaemonJvm after changing it.
+gradleJava = "25"
+##########################################################################
+# Native toolchain
+# CI tracks the latest patch in this LLVM major. Local builds use the installed Clang and LLD.
+# Check this on https://apt.llvm.org/
+#noinspection UnusedVersionCatalogEntry
+llvm = "23"
+##########################################################################
+# Dependencies
+# Check this on https://central.sonatype.com/artifact/org.jspecify/jspecify/
+jspecify = "1.0.0"
+# Check this on https://central.sonatype.com/artifact/org.junit/junit-bom/
+junit = "6.1.3"
+# Check this on https://central.sonatype.com/artifact/org.openjdk.jmh/jmh-core/
+jmh = "1.37"
+# Check this on https://central.sonatype.com/artifact/org.bouncycastle/bcprov-lts8on/
+bc = "2.73.14"
+# Check this on https://www.slf4j.org/download.html
+slf4j = "2.0.20"
+##########################################################################
+[libraries]
+#noinspection UnusedVersionCatalogEntry
+dokkaJavaPlugin = { group = "org.jetbrains.dokka", name = "kotlin-as-java-plugin", version.ref = "dokka" }
+jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
+junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit" }
+junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter" }
+junit-console = { group = "org.junit.platform", name = "junit-platform-console", version.ref = "junit" }
+junit-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
+jmh = { group = "org.openjdk.jmh", name = "jmh-core", version.ref = "jmh" }
+jmh-processor = { group = "org.openjdk.jmh", name = "jmh-generator-annprocess", version.ref = "jmh" }
+bc = { group = "org.bouncycastle", name = "bcprov-lts8on", version.ref = "bc" }
+slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
+slf4j-simple = { group = "org.slf4j", name = "slf4j-simple", version.ref = "slf4j" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
+yumiGradleLicenser = { id = "dev.yumi.gradle.licenser", version.ref = "yumiGradleLicenser" }
+dotenv = { id = "com.smushytaco.dotenv" }
